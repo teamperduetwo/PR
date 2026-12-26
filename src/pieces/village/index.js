@@ -20,6 +20,8 @@ export async function create({ renderer, assets, quality, onProgress }) {
     title: { title: 'Rowanstead', text: 'The village under the old rowan' },
     heightAt,
     collide: valley.collide,
+    /** Houses and trunks as plain shapes, so that the camera can keep out of them. */
+    solids: valley.solids,
     walkable: (x, z) => heightAt(x, z) > waterLevel - DEEPEST_WADE,
     // On the path at the top of the rise, instead of among the barley beside it.
     spawn: { position: new Vector3(10, heightAt(10, 101), 101), heading: Math.PI + 0.1 },

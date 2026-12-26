@@ -54,6 +54,7 @@ export async function create() {
   object.add(trunks, crowns);
 
   return {
+    isStandIn: true, // composed views made for the real village don't fit here
     object,
     heightAt,
     spawn: { position: { x: 0, z: 12 }, heading: Math.PI },

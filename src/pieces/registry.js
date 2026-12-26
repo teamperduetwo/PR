@@ -15,10 +15,9 @@ export const registry = {
     weight: 3, load: () => import('./village/index.js'), standIn: () => import('./village/standin.js'),
     files: ['village/gi.bin', 'village/ao.bin'],
   },
-  hero: {
-    weight: 3.4, load: () => import('./hero/index.js'), standIn: () => import('./hero/standin.js'),
-    files: ['hero/hero.glb'],
-  },
+  // The first hero is set aside while she is designed again. To try a new one, load './hero/index.js'
+  // here, with files: ['hero/hero.glb'].
+  hero: { weight: 0.1, load: () => import('./hero/placeholder.js'), standIn: () => import('./hero/standin.js') },
   dragon: {
     weight: 3, load: () => import('./dragon/index.js'), standIn: () => import('./dragon/standin.js'),
     files: ['dragon/harrowhorn.glb'],

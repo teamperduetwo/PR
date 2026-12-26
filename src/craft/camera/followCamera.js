@@ -1,69 +1,124 @@
-import { PerspectiveCamera, Vector3 } from 'three';
-import { ease, turnTo } from '../../play/angles.js';
+import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
+import { BoardView } from './boardView.js';
+import { FlyView } from './flyView.js';
+import { Pose } from './pose.js';
+import { CameraSpace } from './space.js';
+import { WalkView } from './walkView.js';
 
-const LOOK_HEIGHT = 1.35;
-const DRAG_SPEED = 0.0042;
-const MIN_DISTANCE = 2.6;
-const MAX_DISTANCE = 11;
-const CLEARANCE = 0.45;
+const SECONDS = { walk: 1.4, fly: 1.6, board: 1.8 };
+const ARRIVAL_HOLD = 2.8;
+const ARRIVAL_TRAVEL = 3.4;
 
-/** The camera behind the hero. Drag to look, scroll to zoom; it drifts back behind while running. */
+/**
+ * The player's camera. It has three views: `walk`, `fly` and `board`, and moves smoothly between them.
+ *
+ * `settings.reducedMotion` turns off the parts that move by themselves: turning behind the hero,
+ * widening with speed and leaning in turns. Changing views then cuts instead of travelling.
+ *
+ * The subject is anything with { position, velocity, heading, turning, speed }, such as a Walker.
+ */
 export class FollowCamera {
-  constructor(world) {
-    this.world = world;
+  constructor(world, settings = {}) {
+    this.settings = settings;
     this.camera = new PerspectiveCamera(48, 1, 0.1, 2500);
-    this.heading = 0;
-    this.pitch = 0.2;
-    this.distance = 5.4;
-    this.wantedDistance = this.distance;
-    this.target = new Vector3();
-    this.sinceDrag = Infinity;
-    this.look = { x: 0, y: 0, zoom: 0 };
+    this.world = world;
+    this.space = new CameraSpace(world);
+    const { space } = this;
+    this.views = {
+      walk: new WalkView(space, settings),
+      fly: new FlyView(space, settings),
+      board: new BoardView(),
+    };
+    this.view = 'walk';
+    this.pose = new Pose();
+    this.from = new Pose();
+    this.travel = 1; // 0 when leaving a view, 1 when settled in the next
+    this.travelSeconds = 1;
+    this.hold = 0; // seconds left to look at a composed view before moving on
+    this.lastSubject = new Vector3();
+    this.input = { x: 0, y: 0, zoom: 0 };
   }
 
+  /** Which way "forward" is for the player's keys. */
+  get heading() {
+    return this.views[this.view].heading;
+  }
+
+  /** Goes straight behind the hero, on foot. */
   snap(position, heading) {
-    this.heading = heading;
-    this.target.copy(position);
-    this.target.y += LOOK_HEIGHT;
-    this.#place();
+    this.view = 'walk';
+    this.travel = 1;
+    this.hold = 0;
+    this.views.walk.enter({ position }, heading);
+    this.lastSubject.copy(position);
+    this.#show(this.views.walk.pose);
   }
 
-  update(dt, input, walker) {
-    const look = input.takeLook(this.look);
-    if (look.x || look.y) {
-      this.sinceDrag = 0;
-      this.heading -= look.x * DRAG_SPEED;
-      this.pitch = Math.min(1.25, Math.max(-0.12, this.pitch + look.y * DRAG_SPEED));
-    }
-    this.sinceDrag += dt;
-    if (look.zoom) {
-      const zoomed = this.wantedDistance * 1.12 ** look.zoom;
-      this.wantedDistance = Math.min(MAX_DISTANCE, Math.max(MIN_DISTANCE, zoomed));
-    }
-    if (this.sinceDrag > 1.2 && walker.speed > 1) {
-      const turn = turnTo(this.heading, walker.heading);
-      // Someone running towards the camera wants to see that way, so the camera stays put.
-      if (Math.abs(turn) < 2.2) this.heading += turn * ease(0.7, dt);
-    }
-    this.distance += (this.wantedDistance - this.distance) * ease(8, dt);
-
-    const { position } = walker;
-    const follow = ease(14, dt);
-    this.target.x += (position.x - this.target.x) * follow;
-    this.target.z += (position.z - this.target.z) * follow;
-    this.target.y += (position.y + LOOK_HEIGHT - this.target.y) * ease(8, dt);
-    this.#place();
+  /** Opens on a composed view, then settles behind the hero. Moving or looking around skips the wait. */
+  arrive({ x, z, above, lookAt, fov }) {
+    this.from.position.set(x, this.world.heightAt(x, z) + above, z);
+    const [dx, dy, dz] = lookAt.map((value, i) => value - this.from.position.getComponent(i));
+    this.from.aim(Math.atan2(dx, dz), -Math.atan2(dy, Math.hypot(dx, dz)));
+    this.from.fov = fov;
+    this.hold = ARRIVAL_HOLD;
+    this.travel = 0;
+    this.travelSeconds = ARRIVAL_TRAVEL;
+    this.#show(this.from);
   }
 
-  #place() {
-    const flat = Math.cos(this.pitch) * this.distance;
-    const { position } = this.camera;
-    position.set(
-      this.target.x - Math.sin(this.heading) * flat,
-      this.target.y + Math.sin(this.pitch) * this.distance,
-      this.target.z - Math.cos(this.heading) * flat,
-    );
-    position.y = Math.max(position.y, this.world.heightAt(position.x, position.z) + CLEARANCE);
-    this.camera.lookAt(this.target);
+  /** Keeps the hero in sight over something that moves: { position, radius, height } in metres. */
+  seeOver(mover) {
+    this.space.movers.push(mover);
+  }
+
+  /** Moves to another view. `board` needs a board: { centre, width, depth, heading, margins }. */
+  setView(name, subject, { seconds = SECONDS[name], board } = {}) {
+    if (board) this.views.board.setBoard(board);
+    if (name === this.view) return;
+    this.hold = 0;
+    const heading = this.view === 'board' ? subject.heading : this.heading;
+    this.view = name;
+    this.views[name].enter(subject, heading);
+    this.from.copy(this.pose);
+    this.travelSeconds = seconds;
+    this.travel = this.settings.reducedMotion || seconds <= 0 ? 1 : 0;
+  }
+
+  update(dt, input, subject) {
+    const look = input.takeLook(this.input);
+    const view = this.views[this.view];
+    view.update(dt, look, subject, this.camera.aspect);
+
+    if (this.hold > 0) {
+      this.hold -= dt;
+      if (look.x || look.y || subject.speed > 0.5) {
+        this.hold = 0;
+        this.travelSeconds = SECONDS.walk;
+      }
+      if (this.hold <= 0 && this.settings.reducedMotion) this.travel = 1;
+      this.#show(this.from);
+    } else if (this.travel < 1) {
+      this.travel = Math.min(1, this.travel + dt / this.travelSeconds);
+      // The old view keeps moving along with its subject, so a running hero never jerks.
+      if (this.view !== 'board') {
+        this.from.position.add(subject.position).sub(this.lastSubject);
+      }
+      this.pose.blend(this.from, view.pose, MathUtils.smootherstep(this.travel, 0, 1));
+      this.#show(this.pose);
+    } else {
+      this.#show(view.pose);
+    }
+    this.lastSubject.copy(subject.position);
+  }
+
+  #show(pose) {
+    if (pose !== this.pose) this.pose.copy(pose);
+    const { camera } = this;
+    camera.position.copy(pose.position);
+    camera.quaternion.copy(pose.quaternion);
+    if (camera.fov !== pose.fov) {
+      camera.fov = pose.fov;
+      camera.updateProjectionMatrix();
+    }
   }
 }
