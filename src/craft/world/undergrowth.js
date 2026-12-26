@@ -28,18 +28,19 @@ function flowers(shared, pic, uKeep) {
       // Flowers keep to drifts of one or two kinds, as in a real meadow.
       vec4 drift = textureLod(uNoise, gp * 0.0135 + 0.13, 0.0), kindN = textureLod(uNoise, gp * 0.0062 + 0.7, 0.0);
       float bare = max(max(mA.r, mA.g), max(mA.b, mB.b)) * 1.6;
-      float here = smoothstep(0.56, 0.80, drift.g + (rnd - 0.5) * 0.34) * step(bare, 0.25) * smoothstep(0.06, 0.2, mB.r) * (1.0 - smoothstep(0.86, 0.95, mB.r)) * (1.0 - mA.a);
-      float k = floor(clamp(kindN.r * 1.5 - 0.25, 0.0, 0.999) * 6.0); if (fract(rnd * 9.7) > 0.74) k = mod(k + 2.0, 6.0);
+      float here = step(0.66, drift.g + (rnd - 0.5) * 0.16) * step(bare, 0.25) * smoothstep(0.06, 0.2, mB.r) * (1.0 - smoothstep(0.86, 0.95, mB.r)) * (1.0 - mA.a);
+      // Only cream and rust, the accents of the valley.
+      float k = kindN.r > 0.58 ? 3.0 : 0.0; if (fract(rnd * 9.7) > 0.86) k = 4.0;
       if (mB.g > 0.55 && fract(rnd * 3.3) > 0.8) k = 7.0;
       float hgt = (0.13 + 0.78 * mB.r * mB.r) * (0.75 + 0.55 * fract(rnd * 23.0)) * (k == 7.0 ? 1.25 : 1.0) * here * alive;
       vec3 air = windAt(gp, uWind, uTravel);
       vec2 bend = air.xy * (0.030 + 0.012 * sin(uTime * 3.0 + rnd * 40.0)) + (vec2(fract(rnd * 5.0), fract(rnd * 71.0)) - 0.5) * 0.3;
       vec3 tip = vec3(gp.x + bend.x * hgt, L.r + hgt, gp.y + bend.y * hgt);
       vec2 toCam = normalize(cameraPosition.xz - gp + 1e-3); vec3 side = vec3(-toCam.y, 0.0, toCam.x);
-      float wide = pow(max(keep, 0.05), -0.35);
+      float wide = pow(max(keep, 0.05), -0.22);
       if (aPart < 0.5) { wPos = mix(vec3(gp.x, L.r - 0.02, gp.y), tip, position.y) + side * position.x * 0.006 * wide * step(0.01, hgt); vU = vec2(0.0); }
       else {
-        float size = (k == 7.0 ? 0.075 : k == 3.0 ? 0.048 : 0.032) * (0.8 + 0.5 * fract(rnd * 47.0)) * wide * step(0.01, hgt);
+        float size = (k == 7.0 ? 0.075 : k == 3.0 ? 0.062 : 0.042) * (0.8 + 0.5 * fract(rnd * 47.0)) * wide * step(0.01, hgt);
         vec3 face = normalize(vec3(toCam.x, 0.75, toCam.y) + vec3(bend.x, 0.0, bend.y)); vec3 upv = k == 7.0 ? vec3(0.0, 1.0, 0.0) : cross(side, face);
         if (upv.y < 0.0) upv = -upv;
         wPos = tip + (side * position.x * (k == 7.0 ? 0.6 : 1.0) + upv * position.y) * size;
@@ -49,7 +50,7 @@ function flowers(shared, pic, uKeep) {
     pars: FRAG,
     color: /* glsl */`
       if (vPart > 0.5) { if (leafAlpha(uPic, vU, vec2(512.0, 256.0)) < 0.4) discard; diffuseColor.rgb = texture2D(uPic, vU).rgb * 0.80; } else diffuseColor.rgb = vC.rgb;
-      diffuseColor.rgb *= mix(vec3(0.52, 0.60, 0.62), vec3(1.0), vC.a); gThrough = 0.45; gWrap = 0.6;`,
+      diffuseColor.rgb *= mix(vec3(0.42, 0.62, 0.70), vec3(1.0), vC.a); gThrough = 0.45; gWrap = 0.6;`,
   });
 }
 
@@ -105,7 +106,7 @@ export function createUndergrowth(land, baked, shared, atlases, quality) {
     const uKeep = { value: null }, material = make(shared, pic, uKeep), perTile = Math.round(o.density * k * o.tile * o.tile);
     const s = new TileScatter({ geometry: shape(), material, heightAt: land.heightAt, perTile, ...o }); uKeep.value = s.keep; rings.push(s); group.add(s.object);
   };
-  add(flowers, flowerShape, atlases.flowers, { density: 6, tile: 24, outer: 62, full: 12, power: 1.1, seed: 21, name: 'flowers', grows: (x, z) => baked.maskB(x, z, 0) > 18 });
+  add(flowers, flowerShape, atlases.flowers, { density: 5, tile: 24, outer: 48, full: 12, power: 1.1, seed: 21, name: 'flowers', grows: (x, z) => baked.maskB(x, z, 0) > 18 });
   add(ferns, fernShape, atlases.leaves, { density: 1.5, tile: 22, outer: 55, full: 18, power: 1.0, seed: 22, name: 'ferns', grows: (x, z) => baked.maskA(x, z, 3) > 80 });
   add(reeds, flowerShape, atlases.flowers, { density: 13, tile: 22, outer: 75, full: 22, power: 1.0, seed: 23, name: 'reeds', grows: (x, z) => baked.maskA(x, z, 2) > 60 });
   return { object: group, rings };

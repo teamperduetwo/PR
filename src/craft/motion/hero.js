@@ -372,11 +372,16 @@ export class HeroMotion {
       _hinge.multiplyScalar(-1).applyQuaternion(chest);
       rig.aim(side.uarm, side.farm, _v.applyQuaternion(chest), side.elbowRest, _hinge);
       rig.aim(side.farm, side.hand, _w.applyQuaternion(chest), side.elbowRest, _hinge);
+      // Turn the forearm so that the palm faces the body, thumb up, instead of the sky.
+      const roll = sign * mix(0.2, 0.85, clamp(bend / 1.5, 0, 1));
+      _r.setFromAxisAngle(_w, roll * 0.45);
+      rig.setWorld(side.farm, _r.multiply(rig.world[side.farm]));
 
       const lag = side.wrist.update(-side.swing.velocity * 0.05, dt);
       if (side.hand >= 0) {
         _r.setFromAxisAngle(X, clamp(lag, -0.5, 0.5));
-        rig.setWorld(side.hand, _q.copy(rig.world[side.farm]).multiply(_r));
+        _q.setFromAxisAngle(_w, roll * 0.55).multiply(rig.world[side.farm]);
+        rig.setWorld(side.hand, _q.multiply(_r));
       }
     }
   }
