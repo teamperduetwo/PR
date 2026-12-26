@@ -23,9 +23,9 @@ function leaf(c, len, wid, kind, v, warm) {
     else c.bezierCurveTo(len * 0.15, wid * 1.3 * side, len * 0.55, wid * 0.8 * side, len, 0);
     c.closePath();
   };
-  outline(-1); c.fillStyle = shade(v * 1.06, warm + 0.03); c.fill();
-  outline(1); c.fillStyle = shade(v * 0.82, warm - 0.02); c.fill();
-  c.strokeStyle = shade(v * 1.16, warm); c.lineWidth = Math.max(1, len * 0.025);
+  outline(-1); c.fillStyle = shade(v * 1.03, warm + 0.01); c.fill();
+  outline(1); c.fillStyle = shade(v * 0.90, warm - 0.01); c.fill();
+  c.strokeStyle = shade(v * 1.03, warm); c.lineWidth = Math.max(1, len * 0.025);
   c.beginPath(); c.moveTo(0, 0); c.lineTo(len * 0.9, 0); c.stroke();
 }
 
@@ -33,7 +33,7 @@ function clump(c, S, r, { count, len, wid, kind, spread = 0.40, berries = 0 }) {
   const leaves = [];
   for (let i = 0; i < count; i++) {
     const f = Math.sqrt((i + 0.5) / count), a = i * 2.39996 + r() * 0.7;
-    leaves.push({ f, a, x: Math.cos(a) * f * S * spread * (0.62 + r() * 0.24), y: Math.sin(a) * f * S * spread * (0.62 + r() * 0.24), turn: a + (r() - 0.5) * 3.2, l: S * len * (0.75 + r() * 0.45), v: 0.94 - f * 0.20 + (r() - 0.5) * 0.30, w: (r() - 0.5) * 0.12 });
+    leaves.push({ f, a, x: Math.cos(a) * f * S * spread * (0.62 + r() * 0.24), y: Math.sin(a) * f * S * spread * (0.62 + r() * 0.24), turn: a + (r() - 0.5) * 3.2, l: S * len * (0.75 + r() * 0.45), v: 0.90 - f * 0.10 + (r() > 0.6 ? 0.08 : -0.03), w: 0 });
   }
   leaves.sort((p, q) => q.f - p.f);
   for (const n of leaves) {
@@ -108,11 +108,12 @@ function petals(c, n, len, wid, colour, edge, r, start = 0) {
 const disc = (c, x, y, rad, fill) => { c.fillStyle = fill; c.beginPath(); c.arc(x, y, rad, 0, TAU); c.fill(); };
 
 const blooms = [
-  (c, S, r) => { petals(c, 15, S * 0.44, S * 0.055, '#fffdf4', '#d8d3b8', r); disc(c, 0, 0, S * 0.13, '#d99a16'); disc(c, -S * 0.02, -S * 0.02, S * 0.09, '#f4c733'); },
+  (c, S, r) => { petals(c, 7, S * 0.45, S * 0.15, '#f6ecd2', '#e6d6ae', r); disc(c, 0, 0, S * 0.13, '#d99a16'); disc(c, -S * 0.02, -S * 0.02, S * 0.09, '#f4c733'); },
   (c, S, r) => { petals(c, 11, S * 0.45, S * 0.10, '#4668d8', '#2a3a9a', r); petals(c, 9, S * 0.24, S * 0.05, '#6d55c8', '#3a2a86', r, 0.3); disc(c, 0, 0, S * 0.06, '#33246e'); },
   (c, S, r) => { petals(c, 5, S * 0.44, S * 0.24, '#ffd21f', '#e09a08', r); disc(c, 0, 0, S * 0.11, '#c98a0a'); disc(c, 0, 0, S * 0.06, '#f6d656'); },
-  (c, S, r) => { for (let i = 0; i < 70; i++) { const f = Math.sqrt(i / 70), a = i * 2.4; const x = Math.cos(a) * f * S * 0.40, y = Math.sin(a) * f * S * 0.40; disc(c, x, y, S * 0.05, '#cfcbb4'); disc(c, x - 2, y - 2, S * 0.036, '#fffdf2'); disc(c, x, y, S * 0.010, '#d8b75a'); } },
-  (c, S, r) => { petals(c, 5, S * 0.44, S * 0.19, '#e2608f', '#9c2a5a', r); disc(c, 0, 0, S * 0.07, '#f6d7df'); },
+  // Yarrow: seven separate small heads on a flat umbel, so the outline is a cluster and not a ball.
+  (c, S, r) => { for (let i = 0; i < 7; i++) { const a = i * TAU / 6 + 0.3, d = i === 6 ? 0 : S * (0.29 + 0.04 * (i % 2)); c.save(); c.translate(Math.cos(a) * d, Math.sin(a) * d * 0.8); petals(c, 5, S * 0.125, S * 0.055, '#f6ecd2', '#dcc896', r, a); disc(c, 0, 0, S * 0.035, '#d99a16'); c.restore(); } },
+  (c, S, r) => { petals(c, 5, S * 0.44, S * 0.19, '#c8552a', '#8c3218', r); disc(c, 0, 0, S * 0.07, '#f0c878'); },
   (c, S, r) => { for (let i = 0; i < 46; i++) { const f = Math.sqrt(1 - i / 46), a = i * 2.4; c.save(); c.rotate(a); c.translate(f * S * 0.2, 0); petals(c, 1, S * 0.2, S * 0.035, i % 2 ? '#d687b6' : '#efb6d4', '#a34f86', r); c.restore(); } },
   (c, S) => { c.fillStyle = '#5b3517'; c.beginPath(); c.roundRect(-S * 0.075, -S * 0.36, S * 0.15, S * 0.66, S * 0.07); c.fill(); c.fillStyle = '#87542a'; c.beginPath(); c.roundRect(-S * 0.055, -S * 0.33, S * 0.05, S * 0.58, S * 0.03); c.fill(); c.fillStyle = '#a99a5a'; c.fillRect(-S * 0.012, -S * 0.49, S * 0.024, S * 0.15); c.fillRect(-S * 0.016, S * 0.28, S * 0.032, S * 0.22); },
   (c, S, r) => { for (let i = 0; i < 80; i++) { const t = r(), w = 0.16 * Math.sin(Math.PI * (0.1 + t * 0.85)); disc(c, (r() - 0.5) * 2 * w * S, S * (0.45 - t * 0.9), S * 0.028, r() > 0.5 ? '#8a3a1c' : '#b5562a'); } },
@@ -141,12 +142,12 @@ function build(cols, rows, S, draw) {
 
 export function createAtlases() {
   const leaves = build(4, 2, 512, (put) => {
-    put(0, (c, S, r) => clump(c, S, r, { count: 74, len: 0.165, wid: 0.62, kind: 'lobed', spread: 0.47 }));
-    put(1, (c, S, r) => clump(c, S, r, { count: 78, len: 0.105, wid: 0.74, kind: 'point', spread: 0.52 }));
+    put(0, (c, S, r) => clump(c, S, r, { count: 44, len: 0.25, wid: 0.66, kind: 'round', spread: 0.44 }));
+    put(1, (c, S, r) => clump(c, S, r, { count: 40, len: 0.17, wid: 0.80, kind: 'round', spread: 0.52 }));
     put(2, bough);
     put(3, (c, S, r) => tuft(c, S, r, 9, 0.21, 0.0075));
-    put(4, (c, S, r) => clump(c, S, r, { count: 66, len: 0.16, wid: 0.86, kind: 'round', spread: 0.46 }));
-    put(5, (c, S, r) => clump(c, S, r, { count: 72, len: 0.17, wid: 0.40, kind: 'point', spread: 0.48, berries: 3 }));
+    put(4, (c, S, r) => clump(c, S, r, { count: 40, len: 0.24, wid: 0.80, kind: 'round', spread: 0.46 }));
+    put(5, (c, S, r) => clump(c, S, r, { count: 60, len: 0.20, wid: 0.44, kind: 'point', spread: 0.48, berries: 3 }));
     put(6, frond);
     put(7, (c, S, r) => tuft(c, S, r, 16, 0.14, 0.009));
   });

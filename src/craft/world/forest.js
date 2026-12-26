@@ -49,8 +49,8 @@ function leafMaterial(shared, atlas, tints, key) {
       if (leafAlpha(uLeaves, vLeafUv, vec2(2048.0, 1024.0)) < 0.45) discard;
       vec3 leafTex = texture2D(uLeaves, vLeafUv).rgb;
       vec3 tint = mix(uTintA, uTintB, clamp(vLeaf.y * 0.45 + vLeaf.z * 0.75 - 0.1, 0.0, 1.0));
-      diffuseColor.rgb = tint * leafTex * 1.75 * mix(vec3(0.62, 0.74, 0.80), vec3(1.0), vLeaf.x) * (0.45 + 0.55 * vLeaf.x);
-      gThrough = 0.75 * vLeaf.x * vLeaf.x; gThroughTint = vec3(1.12, 1.12, 0.55); gWrap = 0.42;`,
+      diffuseColor.rgb = tint * leafTex * 1.75 * mix(vec3(0.50, 0.86, 1.05), vec3(1.0), vLeaf.x) * (0.45 + 0.55 * vLeaf.x);
+      gSteps = 0.85; gThrough = 0.42 * vLeaf.x * vLeaf.x; gThroughTint = vec3(1.12, 1.12, 0.55); gWrap = 0.42;`,
   });
 }
 
@@ -78,18 +78,19 @@ function woodMaterial(shared, bark) {
       ${FADE}
       vec2 b = vBark; vec3 col; float ridge;
       ${{
-    0: 'ridge = texture2D(uNoise, b * vec2(0.36, 0.075)).b * 0.6 + texture2D(uNoise, b * vec2(0.11, 0.05)).g * 0.5; col = mix(vec3(0.048,0.032,0.020), vec3(0.215,0.155,0.098), smoothstep(0.32, 0.74, ridge));',
-    1: `ridge = texture2D(uNoise, b * vec2(0.05, 0.42)).b; float scar = smoothstep(0.60, 0.70, ridge) * smoothstep(0.42, 0.60, texture2D(uNoise, b * vec2(0.09, 0.06)).g);
-         col = mix(vec3(0.60,0.55,0.47), vec3(0.80,0.765,0.69), texture2D(uNoise, b * vec2(0.03, 0.2)).g); col = mix(col, vec3(0.055,0.045,0.038), max(scar, smoothstep(1.5, 0.0, vUp + ridge) * 0.85));`,
-    2: 'ridge = texture2D(uNoise, b * vec2(0.2, 0.09)).b; col = mix(vec3(0.075,0.058,0.042), vec3(0.225,0.185,0.140), ridge);',
-    3: `ridge = texture2D(uNoise, b * vec2(0.17, 0.07)).a; col = mix(vec3(0.10,0.050,0.028), vec3(0.30,0.165,0.092), smoothstep(0.2, 0.6, ridge));
-         col = mix(col, mix(vec3(0.38,0.145,0.045), vec3(0.62,0.29,0.105), texture2D(uNoise, b * vec2(0.08, 0.13)).g), smoothstep(3.0, 7.5, vUp));`,
-    4: 'ridge = texture2D(uNoise, b * vec2(0.2, 0.12)).a; col = mix(vec3(0.045,0.030,0.022), vec3(0.165,0.108,0.074), smoothstep(0.15, 0.6, ridge));',
+    // Bark is a few carved planes in two tones, not a grain.
+    0: 'ridge = smoothstep(0.46, 0.54, texture2D(uNoise, b * vec2(0.16, 0.035)).g); col = mix(vec3(0.070,0.050,0.046), vec3(0.165,0.108,0.078), ridge);',
+    1: `ridge = smoothstep(0.62, 0.65, texture2D(uNoise, b * vec2(0.045, 0.30)).g);
+         col = mix(vec3(0.70,0.64,0.54), vec3(0.055,0.050,0.056), max(ridge, smoothstep(0.9, 0.6, vUp + texture2D(uNoise, b * vec2(0.2, 0.0)).g * 0.8)));`,
+    2: 'ridge = smoothstep(0.46, 0.54, texture2D(uNoise, b * vec2(0.14, 0.05)).g); col = mix(vec3(0.080,0.060,0.052), vec3(0.150,0.112,0.086), ridge);',
+    3: `ridge = smoothstep(0.30, 0.38, texture2D(uNoise, b * vec2(0.10, 0.045)).a); col = mix(vec3(0.250,0.105,0.052), vec3(0.085,0.048,0.042), ridge);
+         col = mix(col, vec3(0.44,0.170,0.060), smoothstep(5.2, 5.8, vUp + ridge * 0.8));`,
+    4: 'ridge = smoothstep(0.46, 0.54, texture2D(uNoise, b * vec2(0.15, 0.06)).g); col = mix(vec3(0.050,0.036,0.040), vec3(0.120,0.074,0.058), ridge);',
   }[bark]}
-      float moss = smoothstep(0.50, 0.72, texture2D(uNoise, b * vec2(0.07, 0.05) + 0.3).g + 0.30 * smoothstep(2.4, 0.0, vUp)) * ${bark === 1 ? '0.25' : '0.75'};
-      col = mix(col, vec3(0.085, 0.125, 0.022), moss * smoothstep(4.5, 0.5, vUp));
+      float moss = smoothstep(0.62, 0.66, texture2D(uNoise, b * vec2(0.07, 0.05) + 0.3).g + 0.30 * smoothstep(2.4, 0.0, vUp)) * ${bark === 1 ? '0.25' : '0.75'};
+      col = mix(col, vec3(0.050, 0.120, 0.048), moss * smoothstep(4.5, 0.5, vUp));
       diffuseColor.rgb = col * mix(0.55, 1.0, smoothstep(0.0, 0.9, vUp)) * mix(1.0, 0.62, smoothstep(4.0, 10.0, vUp));`,
-    normal: 'normal = normalize(normal + vec3(dFdx(ridge), dFdy(ridge), 0.0) * -0.9 * smoothstep(40.0, 8.0, length(vViewPosition)));',
+    normal: '',
   });
 }
 function woodDepthMaterial(shared) {
@@ -113,7 +114,7 @@ function bakePictures(renderer, models, atlas) {
     fragmentShader: /* glsl */`
       uniform sampler2D uLeaves; uniform float uNormals; uniform vec3 uBark; varying vec2 vU; varying vec3 vN; varying vec3 vL;
       void main(){
-        ${leafy ? 'if (texture2D(uLeaves, vU).a < 0.4) discard; vec3 c = texture2D(uLeaves, vU).rgb * mix(vec3(0.62, 0.74, 0.80), vec3(1.0), vL.x) * (0.45 + 0.55 * vL.x);' : 'vec3 c = uBark * mix(1.0, 0.6, smoothstep(3.0, 9.0, vL.x));'}
+        ${leafy ? 'if (texture2D(uLeaves, vU).a < 0.4) discard; vec3 c = texture2D(uLeaves, vU).rgb * mix(vec3(0.50, 0.86, 1.05), vec3(1.0), vL.x) * (0.45 + 0.55 * vL.x);' : 'vec3 c = uBark * mix(1.0, 0.6, smoothstep(3.0, 9.0, vL.x));'}
         // Leaves store shade in every channel and are tinted later; wood is marked by low alpha.
         gl_FragColor = uNormals > 0.5 ? vec4(normalize(vN) * 0.5 + 0.5, 1.0) : vec4(sqrt(c), ${leafy ? '1.0' : '0.8'});
       }`,
@@ -170,7 +171,7 @@ function pictureMaterial(shared, pictures, models) {
       float shadeV = clamp(dot(pc, vec3(0.6)), 0.0, 1.0);
       bool isWood = pic.a > 0.74 && pic.a < 0.86 && pc.r > pc.g * 1.02;
       diffuseColor.rgb = isWood ? pc * 0.64 : pc * vTint * 1.75;
-      gThrough = isWood ? 0.0 : 0.5 * smoothstep(0.15, 0.6, shadeV); gThroughTint = vec3(1.12, 1.12, 0.55); gWrap = 0.42;`,
+      gSteps = isWood ? 0.0 : 0.85; gThrough = isWood ? 0.0 : 0.3 * smoothstep(0.15, 0.6, shadeV); gThroughTint = vec3(1.12, 1.12, 0.55); gWrap = 0.42;`,
     normal: /* glsl */`
       vec3 pn = texture2D(uPicN, vP.xy).rgb * 2.0 - 1.0;
       pn = vec3(pn.x * vTurn.y + pn.z * vTurn.x, pn.y, -pn.x * vTurn.x + pn.z * vTurn.y);

@@ -20,9 +20,6 @@ function chunkGeometry(n) {
   return g;
 }
 
-/** Ground colours used until painted sets arrive; same layout as the Surface library. */
-export const GROUND_SETS = ['turf', 'soil', 'plough', 'path', 'forest', 'rock', 'gravel'];
-
 export function groundMaterial(shared, furrow = 0) {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
   return patch(mat, shared, {
@@ -33,67 +30,63 @@ export function groundMaterial(shared, furrow = 0) {
       wPos = vec3(wp.x, L.r + position.y * 1.5, wp.z);
       wNrm = vec3(L.g, sqrt(max(0.0, 1.0 - L.g * L.g - L.b * L.b)), L.b);`,
     pars: /* glsl */`
-      uniform vec2 uFurrow; float gH = 0.0; float gRough = 0.95; vec3 gN = vec3(0.0, 1.0, 0.0);
-      // One painted surface: colour, height. Two scales hide the repeat.
-      vec4 paint(vec3 dark, vec3 light, vec2 p, float scale, float grain){
-        vec4 a = texture2D(uNoise, p * scale), b = texture2D(uNoise, p * scale * 0.23 + 0.31);
-        float h = clamp(a.g * 0.55 + b.g * 0.35 + (a.b - 0.5) * grain, 0.0, 1.0);
-        float s = smoothstep(0.2, 0.75, h);
-        return vec4(mix(dark, light, s), h);
+      uniform vec2 uFurrow; float gFar = 0.0; float far(){ return gFar; }
+      // A drawn edge: crisp nearby, softening with distance so that it never shimmers.
+      float cut(float v, float at){ float w = max(fwidth(v) * 1.2, 0.012); return smoothstep(at - w, at + w, v); }
+      // One flat angular stone in some cells of a jittered grid; negative inside.
+      float slabField(vec2 p, float size, float skip){
+        vec2 c = floor(p / size); vec3 h = fract(sin(vec3(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)), dot(c, vec2(419.2, 371.9)))) * 43758.5);
+        vec2 d = p - (c + 0.35 + 0.30 * h.xy) * size; float m = -1.0, a = h.z * 6.2831;
+        for (int i = 0; i < 5; i++) { a += 0.95 + 0.6 * fract(h.x * float(i + 3) * 7.3); m = max(m, dot(d, vec2(cos(a), sin(a)) * (1.0 + 0.5 * fract(h.y * float(i + 2) * 5.1)))); }
+        return h.z < skip ? 1.0 : m - size * (0.13 + 0.08 * h.x);
       }
-      void over(inout vec4 base, vec4 top, float w){
-        float k = smoothstep(0.0, 0.28, w * 1.28 + (top.a - base.a) * 0.42 * step(0.002, w) - 0.14);
-        base = mix(base, top, k * step(0.002, w));
+      float slab(vec2 p, float size, float skip){ return 1.0 - cut(slabField(p, size, skip), 0.0); }
+      // The stone's thickness, seen only on the side away from the sun.
+      float slabSide(vec2 p, float size, float skip){ return slab(p + normalize(uSunDir.xz + 1e-4) * 0.045, size, skip) * (1.0 - slab(p, size, skip)); }
+      // Lays one plane of colour over the ground, with a darker rim along its edge.
+      void lay(inout vec3 base, vec3 top, float v){
+        base = mix(base, base * vec3(0.62, 0.70, 0.74), cut(v, 0.36) * (1.0 - far()));
+        base = mix(base, top, cut(v, 0.46));
       }`,
     color: /* glsl */`
       vec2 p = vWPos.xz, luv = landUv(p);
       vec4 mA = texture2D(uMaskA, luv), mB = texture2D(uMaskB, luv), L = texture2D(uLand, luv);
       float dist = distance(cameraPosition, vWPos);
-      float edge = (texture2D(uNoise, p * 0.09).g - 0.5) * 0.5;
+      gFar = smoothstep(18.0, 95.0, dist);
+      vec4 n1 = texture2D(uNoise, p * 0.09), n2 = texture2D(uNoise, p * 0.021 + 0.3);
+      float edge = (n1.g - 0.5) * 0.42;
       vec3 up = normalize(vec3(L.g, sqrt(max(0.0, 1.0 - L.g * L.g - L.b * L.b)), L.b));
       vec3 tint = meadowTint(p, mB.g);
-      // Under nearby blades the turf is deep and earthy; far away it becomes the grass itself.
-      float far = smoothstep(18.0, 95.0, dist);
-      float gust = gustAt(p);
-      vec2 wd = normalize(uWind + 1e-4);
-      vec2 q = vec2(dot(p, wd), dot(p, vec2(-wd.y, wd.x)));
-      float strands = texture2D(uNoise, q * vec2(0.035, 0.16)).b;
-      vec4 g = paint(tint * mix(0.52, 0.34, mB.r) + vec3(0.010, 0.008, 0.004), tint * mix(0.86, 0.66, mB.r), p, 0.31, 0.5);
-      vec3 farGrass = tint * (0.66 + 0.24 * strands + 0.36 * gust * mB.r);
-      g.rgb = mix(g.rgb, farGrass, far * smoothstep(0.02, 0.35, mB.r) + (1.0 - far) * 0.0);
-      // Forest floor: needles, leaf litter and moss.
-      vec4 f = paint(vec3(0.045, 0.030, 0.014), vec3(0.15, 0.092, 0.036), p, 0.42, 1.0);
-      f.rgb = mix(f.rgb, vec3(0.075, 0.115, 0.022), smoothstep(0.52, 0.72, texture2D(uNoise, p * 0.052).g) * 0.8);
-      over(g, f, clamp(mA.a + edge * step(0.01, mA.a), 0.0, 1.0));
-      // Ploughed earth with real furrows.
-      vec4 s = paint(vec3(0.062, 0.034, 0.017), vec3(0.17, 0.095, 0.048), p, 0.5, 1.0);
-      float row = sin(dot(p, uFurrow) * 8.4 + (texture2D(uNoise, p * 0.05).g - 0.5) * 1.6) * 0.5 + 0.5;
-      s.rgb *= mix(0.55, 1.18, row); s.a = mix(s.a * 0.4, 0.75 + s.a * 0.25, row);
-      over(g, s, clamp(mA.g + edge * 0.5 * step(0.01, mA.g), 0.0, 1.0));
-      // Packed path, paler in the middle where feet fall.
-      vec4 t = paint(vec3(0.225, 0.155, 0.088), vec3(0.345, 0.250, 0.150), p, 0.16, 0.5);
-      float pebble = smoothstep(0.34, 0.16, texture2D(uNoise, p * 0.11).a) * step(0.6, texture2D(uNoise, p * 0.06).g);
-      t.rgb = mix(t.rgb, vec3(0.33, 0.28, 0.21), pebble * 0.4 * (1.0 - far)); t.rgb *= 0.78 + 0.3 * mA.r;
-      over(g, t, clamp(mA.r + edge * step(0.01, mA.r), 0.0, 1.0));
-      // Rock on steep ground.
+      vec2 wd = normalize(uWind + 1e-4), q = vec2(dot(p, wd), dot(p, vec2(-wd.y, wd.x)));
+      float tall = smoothstep(0.35, 0.75, mB.r);
+      // Turf: the blades' own colour, with broad darker islands. Gusts cross the distance as bands of light.
+      vec3 g = tint * mix(0.80, 0.40, tall) * mix(1.0, 0.86, cut(n1.g, 0.56));
+      float band = smoothstep(0.45, 0.60, gustAt(p) * 0.8 + 0.3 * texture2D(uNoise, q * vec2(0.02, 0.09)).g);
+      g = mix(g, tint * (0.80 + 0.24 * band * mB.r), gFar);
+      vec3 floorC = mix(vec3(0.125, 0.072, 0.040), vec3(0.090, 0.056, 0.040), cut(n1.g, 0.52));
+      lay(g, mix(floorC, vec3(0.046, 0.118, 0.048), cut(n2.g, 0.54)), mA.a * 0.92 + edge * step(0.01, mA.a));
+      // Ploughed earth: clean rows, lit on one side.
+      float row = sin(dot(p, uFurrow) * 8.4 + (n2.g - 0.5) * 1.6);
+      lay(g, mix(vec3(0.070, 0.036, 0.030), vec3(0.165, 0.082, 0.050), mix(cut(row, -0.1), 0.5, gFar)), mA.g + edge * 0.3 * step(0.01, mA.g));
+      // Path: one warm cream plane, a worn lighter middle and a few flat stones.
+      vec3 track = mix(vec3(0.300, 0.200, 0.118), vec3(0.385, 0.272, 0.165), cut(mA.r + edge * 0.8, 0.82));
+      track = mix(track, vec3(0.45, 0.375, 0.275), slab(p, 1.35, 0.74) * (1.0 - gFar));
+      track = mix(track, track * vec3(0.66, 0.66, 0.70), slabSide(p, 1.35, 0.74) * (1.0 - gFar));
+      lay(g, track, mA.r * 1.35 + edge * step(0.01, mA.r));
+      // Bare rock on the steepest banks, in slanting facets.
       vec2 rp = abs(up.x) > abs(up.z) ? vWPos.zy : vWPos.xy;
-      vec4 r = paint(vec3(0.105, 0.10, 0.098), vec3(0.34, 0.325, 0.30), mix(p, rp * vec2(0.5, 1.5), step(up.y, 0.86)), 0.10, 0.45);
-      over(g, r, clamp(max(mB.b, smoothstep(0.52, 0.40, up.y)) + edge * 0.6 * step(0.01, mB.b), 0.0, 1.0));
-      // Wet gravel and silt beside water.
-      float c = texture2D(uNoise, p * 0.17).a, c2 = texture2D(uNoise, p * 0.06 + 0.2).a;
-      vec4 w = vec4(mix(vec3(0.26, 0.235, 0.20), vec3(0.115, 0.100, 0.080), smoothstep(0.10, 0.85, c)) * (0.62 + 0.6 * texture2D(uNoise, p * 0.045).b) * (1.05 - c2 * 0.3), 1.0 - c);
-      over(g, w, clamp(mA.b * 1.3 + edge * step(0.01, mA.b), 0.0, 1.0));
-      g.rgb *= mix(1.0, 0.62, smoothstep(0.55, 1.0, mA.b));
-      // Shade gathered under trees.
-      g.rgb *= mix(vec3(0.52, 0.60, 0.62), vec3(1.0), mB.a);
-      gH = g.a; diffuseColor.rgb = g.rgb;`,
+      lay(g, mix(vec3(0.20, 0.185, 0.18), vec3(0.40, 0.36, 0.30), cut(texture2D(uNoise, rp * vec2(0.05, 0.13)).g, 0.5)), max(mB.b, smoothstep(0.52, 0.40, up.y)) + edge * step(0.01, mB.b));
+      // Shore: cream sand, then darker wet sand, with rounded pebbles.
+      vec4 peb = texture2D(uNoise, p * 0.052 + 0.17);
+      vec3 shore = mix(vec3(0.42, 0.325, 0.215), vec3(0.200, 0.165, 0.130), cut(mA.b + edge * 0.3, 0.66));
+      shore = mix(shore, mix(vec3(0.25, 0.225, 0.20), vec3(0.47, 0.42, 0.345), step(0.5, texture2D(uNoise, p * 0.004).b)), cut(0.42 - peb.a, 0.20) * (1.0 - gFar));
+      lay(g, shore, mA.b * 1.3 + edge * step(0.01, mA.b));
+      // Cool shade gathered under trees.
+      g *= mix(vec3(0.42, 0.62, 0.70), vec3(1.0), mB.a);
+      diffuseColor.rgb = g;`,
     normal: /* glsl */`
-      vec3 gx = dFdx(vWPos), gy = dFdy(vWPos);
-      float hs = gH * mix(0.09, 0.16, mA.g) * (1.0 - smoothstep(12.0, 50.0, dist));
-      vec3 Rx = cross(gy, up), Ry = cross(up, gx); float det = dot(gx, Rx);
-      vec3 grad = sign(det) * (dFdx(hs) * Rx + dFdy(hs) * Ry);
-      normal = normalize(mat3(viewMatrix) * normalize(abs(det) * up - grad));
-      roughnessFactor = mix(0.96, 0.55, smoothstep(0.6, 1.0, mA.b));`,
+      normal = normalize(mat3(viewMatrix) * up);
+      roughnessFactor = 1.0;`,
   });
 }
 
