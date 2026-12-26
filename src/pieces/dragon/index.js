@@ -1,9 +1,9 @@
 import { rememberRest } from '../../craft/motion/rig.js';
-import { Marigale, prepare } from './marigale/marigale.js';
+import { Harrowhorn, prepare } from './harrowhorn/harrowhorn.js';
 
-/** Connects the dragon thread's Marigale, in ./marigale/, to the game. */
+/** Connects the dragon thread's Harrowhorn, in ./harrowhorn/, to the game. */
 export async function create({ assets }) {
-  const model = prepare(await assets.gltf('dragon/marigale.glb'));
+  const model = prepare(await assets.gltf('dragon/harrowhorn.glb'));
   rememberRest(model.scene);
-  return { spawn: (options) => new Marigale(model, options) };
+  return { spawn: (options) => new Harrowhorn(model, options) };
 }

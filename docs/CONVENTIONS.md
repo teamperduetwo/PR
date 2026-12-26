@@ -6,7 +6,7 @@ pieces drop into one page. They do not change how any piece looks.
 ## Space
 - 1 unit = 1 metre. Right-handed, Y up (three.js and glTF default).
 - Models face +Z at rotation 0. Origin on the ground, centred between the feet.
-- Hero is 1.6 m tall. The Marigale is sized next to that; its own thread decides.
+- Hero is 1.6 m tall. A grown Harrowhorn is about 2.2 m at the shoulder and 7 m long.
 - World: +X east, -Z north, sea or river level at its true height, village centre near (0, 0).
 - Heading is radians about +Y; 0 looks along +Z.
 

@@ -33,10 +33,10 @@ export function frame(along, hinge, out) {
 /**
  * Notes how a model's bones stand before anything moves them. A piece that poses its own bones
  * calls this right after loading, so that a Rig made later still finds the pose it was made in.
- * Kept as plain arrays, because three copies userData through JSON when it clones a model.
  */
 export function rememberRest(object) {
   object.traverse((node) => {
+    // Plain arrays, because three copies userData through JSON when a model is cloned.
     if (node.isBone) node.userData.rest = { position: node.position.toArray(), quaternion: node.quaternion.toArray() };
   });
   return object;

@@ -10,7 +10,7 @@ const base = {
   bloomStrength: 0.12,
   bloomThreshold: 1.1,
   saturation: 1.04,
-  contrast: 1.02,
+  curve: 0, // 0 leaves the contrast alone, 1 is a full S-curve
   shadowTint: [1, 1, 1],
   highlightTint: [1, 1, 1],
   vignette: 0.12,
@@ -19,5 +19,5 @@ const base = {
 export const profiles = {
   cinematic: { ...base },
   loading: { ...base },
-  village: { ...base, shadowTint: [0.97, 0.99, 1.05], highlightTint: [1.02, 1.0, 0.96] },
+  village: { ...base, shadowTint: [0.95, 0.99, 1.08] },
 };
