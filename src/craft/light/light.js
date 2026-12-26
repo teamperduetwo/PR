@@ -37,7 +37,7 @@ export class WorldLight {
     }
     this.shafts = null;
     this.change = null;
-    this.drift = 0;
+    this.drift = 119; // starts with the arrival wheat in full sun and soft shade over the village
     this.time = 0;
 
     scene.background = null;
@@ -181,6 +181,7 @@ export class WorldLight {
     setSlot(SLOT.GLOW, m.glow[0], m.glow[1], m.glow[2], m.hazeMax);
     setSlot(SLOT.FAR, m.hazeFar[0], m.hazeFar[1], m.hazeFar[2], m.hazeDensity);
     setSlot(SLOT.NEAR, m.hazeNear[0], m.hazeNear[1], m.hazeNear[2], m.hazeStart);
+    setSlot(SLOT.WARM, m.hazeWarm[0], m.hazeWarm[1], m.hazeWarm[2], 0);
     setSlot(SLOT.HEIGHT, m.mist, m.mistFalloff, m.mistBase, m.mistWisps);
     setSlot(SLOT.CLOUD, drift * 3.2, drift * 1.5, 1 / 85, m.cloudShadow);
     setSlot(SLOT.MISC, m.cover, 0.09, m.shadowWarmth, this.time);

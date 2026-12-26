@@ -11,7 +11,7 @@
 // but passes typed arrays by reference, so one write here reaches all of them.
 import { ShaderChunk, ShaderLib, UniformsLib } from 'three';
 
-const VEC4S = 8;
+const VEC4S = 9;
 export const atm = new Float32Array(VEC4S * 4);
 export const atmUniform = { value: atm };
 
@@ -24,6 +24,7 @@ export const SLOT = {
   HEIGHT: 4,  // x valley haze density, y falloff (1/m), z base height, w wispiness
   CLOUD: 5,   // xy drift (m), z 1/size, w darkness of cloud shade
   MISC: 6,    // x cloud cover, y cloud edge softness, z warm shadow edge, w time
+  WARM: 8,    // rgb haze colour on the sun's side of the horizon
   SWITCH: 7,  // x 1 only while a scene lit by this module is drawn, y the use of a fixed sun map: 0 none, 1 with the cascades, 2 beyond them
 };
 
@@ -62,9 +63,11 @@ float atmNoise( vec2 p ) {
 // Haze colour looking along dir. thickness 0..1 goes from mid-distance to horizon.
 vec3 atmHazeColor( vec3 dir, float thickness ) {
   float toSun = max( dot( dir, uAtm[ 0 ].xyz ), 0.0 );
-  float glow = 0.42 * toSun * toSun + 0.45 * pow( toSun, uAtm[ 0 ].w );
+  float glow = 0.12 * toSun * toSun + 0.45 * pow( toSun, uAtm[ 0 ].w );
+  float side = 0.5 + 0.5 * dot( normalize( dir.xz + 1e-4 ), normalize( uAtm[ 0 ].xz + 1e-4 ) );
+  // Middle hills stay cool and only the far ones take the sun's warmth, so each distance has its own tone.
   // Mixed, not added: orange added to blue would turn grey.
-  return mix( mix( uAtm[ 3 ].rgb, uAtm[ 2 ].rgb, thickness ), uAtm[ 1 ].rgb, glow );
+  return mix( mix( mix( uAtm[ 3 ].rgb, uAtm[ 2 ].rgb, thickness ), uAtm[ 8 ].rgb, side * thickness ), uAtm[ 1 ].rgb, glow );
 }
 
 // ray: from the camera to the surface, in world space.
@@ -82,7 +85,8 @@ float atmHazeAmount( vec3 origin, vec3 ray ) {
     vec2 p = ( origin.xz + ray.xz ) * 0.018 + uAtm[ 5 ].xy * 0.01;
     low *= 1.0 + uAtm[ 4 ].w * ( atmNoise( p ) + 0.5 * atmNoise( p * 2.3 + 7.0 ) - 0.75 ) * 1.6;
   }
-  return uAtm[ 1 ].w * ( 1.0 - exp( -optical - max( low, 0.0 ) ) );
+  float peak = 1.0 - 0.45 * smoothstep( 70.0, 230.0, origin.y + ray.y ); // summits stand clear of the haze
+  return uAtm[ 1 ].w * peak * ( 1.0 - exp( -optical - max( low, 0.0 ) ) );
 }
 
 vec3 atmApply( vec3 color, vec3 origin, vec3 ray ) {
