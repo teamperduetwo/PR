@@ -1,8 +1,8 @@
 // Everything people made: longhouses, the great hall, boats, fences, lanterns. Also ice, smoke, snow and wheat chaff.
 import * as THREE from 'three';
-import { G, mat, depthOf, hAt, rnd, inflate } from './core.js';
+import { G, mat, depthOf, hAt, rnd } from './core.js';
 import { CLIP } from './glsl.js';
-import { HOUSES, HALL, FIELDS, fjordX } from './plan.js';
+import { HOUSES, FIELDS, fjordX } from './plan.js';
 import { puffMat } from './land.js';
 
 export const LAMPS = { uLamp: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uLampOn: { value: 0 } };
@@ -28,19 +28,28 @@ class Craft { // collects bevelled timber, thatch and carving into one mesh
 const OAK = [.155, .092, .052], OLD = [.205, .160, .120], DARK = [.070, .043, .028], THATCH = [.40, .285, .125], STONE = [.235, .225, .215], GILT = [.72, .43, .11], IRON = [.035, .033, .036], TURF = [.21, .22, .060];
 // kinds: 0 timber, 1 thatch, 2 stone, 3 cloth, 4 gilded carving, 5 turf, 6 lamp glow, 7 window glow
 const CRAFT_VS = `attribute vec4 color; attribute vec3 aL; varying vec3 vW,vN,vL; varying vec4 vC; void main(){ vW=(modelMatrix*vec4(position,1.)).xyz; vN=mat3(modelMatrix)*normal; vL=aL; vC=color; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`;
-const CRAFT_FS = LAMP_GLSL + `varying vec3 vW,vN,vL; varying vec4 vC; uniform float uIn,uLit[8]; void main(){ ${CLIP} vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N; vec3 c=vC.rgb; float k=floor(vC.a+.5); vec3 L=vL; vec3 thru=vec3(0.); float ao=1.,sp=0.; float near=exp(-distance(vW,cameraPosition)*.03);
-  if(k<.5){ vec2 q=vec2(L.x*.11,(L.y+L.z)*1.3); float w=nz(vec2(L.x*.05,(L.y-L.z)*.4)).r; float g=nz(q+vec2(0.,w*.5)).b; float ring=abs(fract((L.y+L.z)*7.+w*5.+nz(vec2(L.x*.03,L.y)).r*2.)-.5)*2.; float chk=smoothstep(.12,.0,abs(nz(vec2(L.x*.045,(L.y+L.z)*2.2)).g-.5)*2.); c*=.62+.62*g; c*=mix(1.,.80+.28*ring,near); c*=1.-.55*chk*near; float wea=nz(vW.xz*.2+vW.y*.13).r; c=mix(c,vec3(dot(c,vec3(.4)))*vec3(1.05,1.05,1.12),smoothstep(.45,.75,wea)*.45*(1.-uIn)); vec4 r=texture(tRel,q)*2.-1.; N=normalize(N+near*.22*vec3(r.w,r.w,r.z)); sp=.05; }
-  else if(k<1.5){ float st=nz(vec2(L.x*1.9,L.y*.10)).b*.6+nz(vec2(L.x*4.7,L.y*.23)).b*.4; float row=fract(L.y*.72+nz(vec2(L.x*.12,L.y*.2)).r*.35); c*=.45+.95*st; c*=.66+.45*smoothstep(0.,.35,row); float mo=smoothstep(.54,.70,nz(vW.xz*.07+vW.y*.09).r); c=mix(c,vec3(.17,.20,.05)*(.6+.7*st),mo*.72); N=normalize(N+vec3((st-.5)*.8,(row-.5)*.25,(st-.5)*.5)); }
-  else if(k<2.5){ float a=nz(vL.xy*.21+vL.z*.17).r,b=nz(vL.zx*.6+vL.y).b; c*=.62+.5*a+.35*b; c=mix(c,vec3(.13,.16,.05),smoothstep(.55,.72,a)*.6); }
-  else if(k<3.5){ float s=smoothstep(.42,.5,abs(fract(L.x*.42)-.5)); c=mix(c,vec3(.62,.54,.40),s); c*=.72+.4*nz(L.xy*.8).b; thru=c*.35; }
-  else if(k<4.5){ float b=nz(L.xy*2.+L.z).b; c*=.65+.6*b; sp=.55; }
-  else if(k<5.5){ float b=nz(vW.xz*.5).b,a=nz(vW.xz*.09).r; c=mix(c,vec3(.56,.42,.11),smoothstep(.4,.68,a)*.75)*(.5+.95*b); }
-  if(k>5.5){ float on=k<6.5?uLit[int(vL.z+.5)]:mix(1.,.35,uDawn); float fl=.86+.14*sin(uTime*9.+vL.z*4.)*sin(uTime*5.3+vL.z*9.); gl_FragColor=vec4(mix(vec3(.05,.045,.04),vec3(5.2,2.3,.62)*(k<6.5?1.:.55)*fl,on),1.); return; }
-  float cd=coldAt(vW.xz); c=mix(c,vec3(.78,.84,.92),cd*smoothstep(.55,.9,N.y)*(k>2.5&&k<3.5?0.:1.));
-  float indoor=1.-uIn*.0; ao=mix(1.,.30,uIn); vec3 o=shade(c,N,vW,ao,thru,.06*(1.-uIn)); vec3 lp=lamps(vW,N); o+=c*lp; vec3 V=normalize(cameraPosition-vW); if(sp>0.){ float f=pow(1.-sat(dot(N,V)),4.); o+=sp*(gloss(N,vW,28.)*nearShadow(vW,N)*uSunCol*(k>3.5?c*2.2:vec3(.6))+(k>3.5?c*skyBase(reflect(-V,N))*.8*ao+c*lp*1.4:vec3(0.))+f*ambient(vec3(0.,1.,0.))*.5*ao); }
+const CRAFT_FS = LAMP_GLSL + `varying vec3 vW,vN,vL; varying vec4 vC; uniform float uIn,uGilt,uLit[8]; void main(){ ${CLIP} vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N; vec3 c=vC.rgb; float k=floor(vC.a+.5); vec3 L=vL; vec3 thru=vec3(0.); float ao=1.,sp=0.; float near=exp(-distance(vW,cameraPosition)*.03);
+  // one body colour each, a few long soft marks along the form
+  if(k<.5){ float g=nz(vec2(L.x*.045,(L.y+L.z)*.55)).b; float gap=smoothstep(.36,.29,g); c*=.92+.20*g; c=mix(c,c*vec3(.72,.68,.68),gap*.55); sp=.02; }
+  else if(k<1.5){ float st=nz(vec2(L.x*.9,L.y*.10)).b; float row=fract(L.y*.72); c*=.80+.34*st; c*=.72+.34*smoothstep(0.,.30,row); }
+  else if(k<2.5){ float a=nz(vL.xy*.12+vL.z*.1).r; c*=.86+.28*a; c=mix(c,c*1.25,smoothstep(.3,.9,N.y)*.6); }
+  else if(k<3.5){ float s=smoothstep(.46,.49,abs(fract(L.x*.42)-.5)); c=mix(c,vec3(.72,.60,.42),s); thru=c*.35; }
+  else if(k<4.5){ c*=uIn>.5?.92*uGilt:.92; sp=.30; }
+  if(k>5.5){ float on=k<6.5?uLit[int(vL.z+.5)]:mix(1.,.35,uDawn); float fl=.86+.14*sin(uTime*9.+vL.z*4.)*sin(uTime*5.3+vL.z*9.); gl_FragColor=vec4(mix(vec3(.05,.045,.04),vec3(5.2,2.3,.62)*(k<6.5?1.:.55)*fl,on),1.);
+#ifdef GOLD
+ gl_FragColor.rgb/=uTint;
+#endif
+ return; }
+  if(uIn<.5) c*=1.25; float cd=coldAt(vW.xz); c=mix(c,vec3(.78,.84,.92),cd*smoothstep(.55,.9,N.y)*(k>2.5&&k<3.5?0.:1.));
+  float indoor=1.-uIn*.0; ao=mix(1.,.30,uIn); vec3 o=shade(c,N,vW,ao,thru,.06*(1.-uIn)); vec3 lp=lamps(vW,N);
+#ifdef GOLD
+ if(uIn>.5){ lp/=uTint; o/=max(uTint,vec3(.5)); }
+#endif
+ o+=c*lp; vec3 V=normalize(cameraPosition-vW); if(sp>0.){ float f=pow(1.-sat(dot(N,V)),4.); o+=sp*(gloss(N,vW,28.)*nearShadow(vW,N)*uSunCol*(k>3.5?c*2.2:vec3(.6))+(k>3.5?c*skyBase(reflect(-V,N))*.8*ao+c*lp*1.4:vec3(0.))+f*ambient(vec3(0.,1.,0.))*.5*ao); }
   gl_FragColor=vec4(o,1.); }`;
+export const uGilt = { value: 1 }; // the carved wheat waits, dimmer, until loading is done
 export const uLit = { value: new Array(8).fill(0) };
-const craftMat = (inside = 0) => { const m = mat({ side: THREE.DoubleSide, uniforms: { ...LAMPS, uLit, uIn: { value: inside } }, vs: CRAFT_VS, fs: CRAFT_FS }); return m; };
+const craftMat = (inside = 0) => { const m = mat({ side: THREE.DoubleSide, uniforms: { ...LAMPS, uLit, uGilt, uIn: { value: inside } }, vs: CRAFT_VS, fs: CRAFT_FS }); return m; };
 const addMesh = (scene, g, m) => { const o = new THREE.Mesh(g, m); o.userData.depth = depthOf(m); o.userData.depth.fragmentShader = 'void main(){}'; scene.add(o); return o; };
 
 // a head of wheat, the valley's own mark, used on every gable and carved up the hall's doorposts
@@ -82,8 +91,8 @@ function ship(b, sail) { // one lean clinker-built boat; prow ends in a curled w
 export function makeShip(scene) { const b = new Craft(); ship(b, true); b.box(0, 5.5, 7.1, .2, .3, .2, [1, 1, 1], 7); const m = addMesh(scene, b.geo(), craftMat()); m.name = 'ship'; const c = new Craft(); ship(c, false); const moored = addMesh(scene, c.geo(), craftMat()); moored.position.set(-25, .1, -372); moored.rotation.y = .06; const m2 = addMesh(scene, c.geo(), moored.material); m2.position.set(-35.2, .1, -366); m2.rotation.y = Math.PI - .08; return m; }
 
 export const LANTERNS = [[2.75, 3.15], [2.35, 4.35], [1.45, 5.35], [0, 5.95], [-1.45, 5.35], [-2.35, 4.35], [-2.75, 3.15]]; // hung along the arch, seen from inside
-export function makeHall(scene) { // door at local +z; floor at y 0
-  const out = new Craft(), inn = new Craft(), L = 30, W = 13, h = 4.2, hl = L / 2; const D = 3.35, archY = x => 3.3 + 3.5 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(x) / D, 1.7)), .75); const R = rnd(5);
+export function makeHall(scene, HALL, base) { // door at local +z; floor at y 0
+  const out = new Craft(), inn = new Craft(), shell = new Craft(), L = 30, W = 13, h = 4.2, hl = L / 2; const D = 3.35, archY = x => 3.3 + 3.5 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(x) / D, 1.7)), .75); const R = rnd(5);
   const sag = t => 11.4 + 1.3 * Math.pow(Math.abs(t * 2 - 1), 2.4), bow = t => 1 - .10 * Math.pow(Math.abs(t * 2 - 1), 2);
   for (const s of [1, -1]) {
     for (let z = -hl + .6; z < hl; z += 1.15) { const w = W / 2 * bow(z / L + .5); out.blob(s * (w + .1), .1, z, .75, .62, .75, STONE, 2, [R(), R() * 3, R()], 7); out.box(s * w, h / 2 + .35, z, .24, h, 1.12, OAK); if (Math.round(z / 1.15) % 3 === 0) out.box(s * (w + .22), h / 2 + .3, z, .36, h + .2, .36, DARK); }
@@ -100,25 +109,28 @@ export function makeHall(scene) { // door at local +z; floor at y 0
   // inside
   for (let x = -6.2; x < 6.3; x += .62) inn.box(x, -.06, 0, .60, .16, L * .96, [.13, .080, .047], 0, { b: .03 });
   for (let z = -hl + 2; z < hl - 1; z += 4.4) for (const s of [1, -1]) { inn.box(s * 4.6, 3.6, z, .52, 7.4, .52, OAK, 0, { b: .1 }); inn.box(s * 4.6, .3, z, .8, .5, .8, DARK, 0, { b: .1 }); inn.tube([[s * 4.6, 5.2, z], [s * 3.7, 6.6, z], [s * 2.2, 7.4, z]], [.2, .2, .17], OAK, 0, 7, 8); inn.box(s * 5.55, 2.1, z + 2.2, .12, 1.9, 1.5, [[.26, .05, .036], [.36, .24, .07], [.07, .12, .15]][Math.abs(z | 0) % 3], 3); }
-  for (const s of [1, -1]) for (let z = -hl + 1; z < hl - .5; z += .62) inn.box(s * 5.75, 3.7, z, .14, 7.7, .60, [.10, .062, .038], 0, { b: .03 });
-  for (let z = -hl + 1; z < hl - .5; z += .62) inn.box(0, 7.72, z, 11.6, .12, .60, DARK, 0, { b: .03 });
-  for (let z = -hl + 2; z < hl - 1; z += 4.4) inn.box(0, 7.45, z, 9.4, .42, .42, DARK, 0, { b: .08 });
-  for (let x = -6.72; x < 6.8; x += .56) { const o = Math.abs(x) < D + .1 ? archY(x) : 0; if (o < 7.4) inn.box(x, (7.6 + o) / 2, z0 - .12, .55, 7.6 - o, .16, DARK); }
+  for (const s of [1, -1]) for (let z = -hl + 1; z < hl - .5; z += .62) shell.box(s * 5.75, 3.7, z, .14, 7.7, .60, [.10, .062, .038], 0, { b: .03 });
+  for (let z = -hl + 1; z < hl - .5; z += .62) shell.box(0, 7.72, z, 11.6, .12, .60, DARK, 0, { b: .03 });
+  for (let z = -hl + 2; z < hl - 1; z += 4.4) shell.box(0, 7.45, z, 9.4, .42, .42, DARK, 0, { b: .08 });
+  for (let x = -6.72; x < 6.8; x += .56) { const o = Math.abs(x) < D + .1 ? archY(x) : 0; if (o < 7.4) shell.box(x, (7.6 + o) / 2, z0 - .12, .55, 7.6 - o, .16, DARK); }
+  for (let x = -5.4; x < 5.6; x += .62) inn.box(x, 3.4, -hl + 1.1, .60, 6.8, .14, DARK, 0, { b: .03 }); // far wall with the hearth in front of it
+  inn.box(0, .22, -hl + 3, 3.4, .5, 2.2, STONE, 2, { b: .1 }); for (const [x, h, r] of [[-.45, .5, .3], [.1, .85, .38], [.55, .42, .26]]) inn.blob(x, .55 + h * .5, -hl + 3, r, h, r, [1, 1, 1], 7);
   inn.box(0, .09, z0 + .02, D * 2, .22, .9, DARK, 0, { b: .07 });
   LANTERNS.forEach(([x, y], i) => { const z = z0 - .95; inn.tube([[x, y + .28, z], [x, y + .75, z + .25], [x * 1.03, archY(Math.min(D, Math.abs(x))) + .2, z + .5]], [.012, .012, .012], IRON, 0, 4, 4); inn.box(x, y + .24, z, .26, .06, .26, IRON, 0, { b: .02 }); inn.box(x, y - .20, z, .24, .05, .24, IRON, 0, { b: .02 }); for (const a of [-1, 1]) for (const c of [-1, 1]) inn.box(x + a * .105, y + .02, z + c * .105, .022, .42, .022, IRON, 0, { b: .005 }); inn.push(0, 0, 0); const n0 = inn.l.length / 3; inn.blob(x, y, z, .080, .165, .080, [1, 1, 1], 6, [0, 0, 0], 8); for (let j = n0; j < inn.l.length / 3; j++) inn.l[j * 3 + 2] = i; inn.pop(); });
-  const g = new THREE.Group(); g.position.set(HALL.x, hAt(HALL.x, HALL.z) + .35, HALL.z); g.rotation.y = HALL.yaw; scene.add(g); const a = addMesh(g, out.geo(), craftMat()), c = addMesh(g, inn.geo(), craftMat(1)); g.updateMatrixWorld(true); LANTERNS.forEach(([x, y], i) => { const p = V3(x, y, z0 - .95).applyMatrix4(g.matrixWorld); LAMPS.uLamp.value[i].set(p.x, p.y, p.z, 0); });
-  { const st = new Craft(); st.box(0, -.35, hl + 1.2, 8, .5, 2.6, STONE, 2, { b: .12 }); st.box(0, -.72, hl + 2.9, 9.4, .5, 2.2, STONE, 2, { b: .12 }); addMesh(g, st.geo(), a.material); }
-  return { group: g, out: a, inn: c, door: z0 };
+  const g = new THREE.Group(); g.position.set(HALL.x, base, HALL.z); g.rotation.y = HALL.yaw; scene.add(g); const a = addMesh(g, out.geo(), craftMat()), c = addMesh(g, inn.geo(), craftMat(1)), sh = addMesh(g, shell.geo(), c.material); g.updateMatrixWorld(true); LANTERNS.forEach(([x, y], i) => { const p = V3(x, y, z0 - .95).applyMatrix4(g.matrixWorld); LAMPS.uLamp.value[i].set(p.x, p.y, p.z, 0); });
+  { const st = new Craft(); st.box(0, -.35, hl + 1.2, 8, .5, 2.6, STONE, 2, { b: .12 }); st.box(0, -.72, hl + 2.9, 9.4, .5, 2.2, STONE, 2, { b: .12 }); st.box(0, -1.14, hl + 4.2, 10.4, .6, 2.0, STONE, 2, { b: .12 }); st.box(0, -1.2, hl * -.02, 13.4, 1.9, 30, STONE, 2, { b: .2 }); addMesh(g, st.geo(), a.material); }
+  return { group: g, out: a, inn: c, shell: sh, door: z0 };
 }
-export async function makeKeeper(scene, d) { // cloaked figure for scale and for the arrival view
-  const u = await inflate(d.data), n = d.nv, f = d.nf, b = u.buffer, pos = new Int16Array(b, 0, n * 3), ix = new Uint32Array(b.slice(n * 6, n * 6 + f * 12)), nor = new Int8Array(b, n * 6 + f * 12, n * 3), col = new Uint8Array(b, n * 9 + f * 12, n * 4), P = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) P[i] = pos[i] / 32767 * d.scale;
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true)); g.setAttribute('color', new THREE.BufferAttribute(col, 4, true)); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.computeBoundingSphere();
-  const m = mat({ uniforms: LAMPS, side: THREE.DoubleSide, vs: `attribute vec4 color; varying vec3 vW,vN; varying vec4 vC; void main(){ vec3 p=position; float t=smoothstep(1.05,.1,p.y)*step(p.z,.12); p.x+=t*(.030*sin(uTime*2.1+p.y*4.)+.03*sin(uTime*1.3)); p.z-=t*.05*(.5+.5*sin(uTime*1.7+p.x*3.)); vW=(modelMatrix*vec4(p,1.)).xyz; vN=mat3(modelMatrix)*normal; vC=color; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`, fs: LAMP_GLSL + `varying vec3 vW,vN; varying vec4 vC; void main(){ vec3 N=normalize(vN); vec3 c=vC.rgb*vC.rgb; float w=nz(vW.xy*4.+vW.z*3.).b; c*=.78+.42*w; gl_FragColor=vec4(shade(c,N,vW,vC.a,c*.12,.18)+c*lamps(vW,N),1.); }` });
-  return addMesh(scene, g, m);
+export function makePeg(scene) { // the game's carved peg stands in for the hero, coral scarf and all
+  const oak = [.49, .30, .173], pale = [.725, .514, .314], cream = [.94, .86, .69], c = new THREE.SplineCurve([[.02, 0], [.27, .005], [.305, .06], [.285, .2], [.225, .48], [.165, .8], [.145, 1], [.15, 1.1], [.205, 1.18], [.245, 1.32], [.225, 1.47], [.13, 1.575], [0, 1.6]].map(q => new THREE.Vector2(...q)));
+  const tint = (g, f) => { const n = g.attributes.position.count, a = new Float32Array(n * 4); for (let i = 0; i < n; i++) a.set([...f(g.attributes.position.getY(i)), 1], i * 4); g.setAttribute('color', new THREE.BufferAttribute(a, 4)); return g; };
+  const m = mat({ side: THREE.DoubleSide, vs: `attribute vec4 color; varying vec3 vW,vN,vC; void main(){ vW=(modelMatrix*vec4(position,1.)).xyz; vN=mat3(modelMatrix)*normal; vC=color.rgb*color.rgb; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`, fs: `varying vec3 vW,vN,vC; void main(){ gl_FragColor=vec4(shade(vC,normalize(vN),vW,1.,vec3(0.),.2),1.); }` });
+  const g = new THREE.Group(), red = () => [.886, .376, .235]; scene.add(g); addMesh(g, tint(new THREE.LatheGeometry(c.getPoints(56), 40), y => y > 1.12 ? cream : oak.map((q, i) => q + (pale[i] - q) * Math.min(1, y / .9))), m); addMesh(g, tint(new THREE.TorusGeometry(.155, .055, 14, 36).rotateX(Math.PI / 2).translate(0, 1.06, 0), red), m);
+  for (const [x, l, r] of [[-.05, .4, .14], [.06, .3, -.16]]) addMesh(g, tint(new THREE.CylinderGeometry(.035, .065, l, 14).scale(1, 1, .42).translate(0, -l / 2, 0).rotateZ(r).translate(x, 1.05, -.185), red), m); return g;
 }
 export function makeIce(scene) { // broken plates of ice drifting in the northern fjord
   const R = rnd(41), b = new Craft(); for (let i = 0; i < 230; i++) { const z = 470 + R() * 1000, x = fjordX(z) + (R() - .5) * 92; if (hAt(x, z) > -1.5) continue; const r = .8 + Math.pow(R(), 3) * 5.5, n = 6 + (R() * 4 | 0), pts = [...Array(n)].map((_, k) => { const a = k / n * 6.283 + R() * .5, q = r * (.72 + R() * .4); return [Math.cos(a) * q, Math.sin(a) * q]; }), h = .22 + r * .06; b.push(x, 0, z, 0, (R() - .5) * .05, (R() - .5) * .05); const C = [.74, .82, .90], E = [.26, .46, .55], c = b.v(V3(0, h, 0), V3(0, 1, 0), C, [0, 0, 0], 2.0), t = pts.map(p => b.v(V3(p[0] * .94, h, p[1] * .94), V3(p[0] * .1, 1, p[1] * .1).normalize(), C, [p[0], p[1], 0], 2)), e = pts.map(p => b.v(V3(p[0], h - .12, p[1]), V3(p[0], r * .3, p[1]).normalize(), E, [p[0], p[1], 0], 2)), o = pts.map(p => b.v(V3(p[0] * .97, -.5, p[1] * .97), V3(p[0], 0, p[1]).normalize(), E, [p[0], p[1], 0], 2)); for (let k = 0; k < n; k++) { const j = (k + 1) % n; b.i.push(c, t[j], t[k], t[k], t[j], e[k], t[j], e[j], e[k], e[k], e[j], o[k], e[j], o[j], o[k]); } b.pop(); }
-  const m = mat({ side: THREE.DoubleSide, vs: `attribute vec4 color; varying vec3 vW,vN,vC; void main(){ vW=position; vW.y+=.05*sin(uTime*.8+position.x*.12+position.z*.1); vN=normal; vC=color.rgb; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`, fs: `varying vec3 vW,vN,vC; void main(){ ${CLIP} float n=nz(vW.xz*.11).b; vec3 c=vC*(.82+.3*n); gl_FragColor=vec4(shade(c,normalize(vN),vW,1.,vC*.05,.1),1.); }` });
+  const m = mat({ side: THREE.DoubleSide, vs: `attribute vec4 color; varying vec3 vW,vN,vC; void main(){ vW=position; vW.y+=.05*sin(uTime*.8+position.x*.12+position.z*.1); vN=normal; vC=color.rgb; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`, fs: `varying vec3 vW,vN,vC; void main(){ ${CLIP} vec3 c=vC; gl_FragColor=vec4(shade(c,normalize(vN),vW,1.,vC*.05,.1),1.); }` });
   const g = b.geo(); const o = new THREE.Mesh(g, m); scene.add(o); return o;
 }
 export function makeMotes(scene) { // snow in the north, glowing chaff over the wheat; they drift in a box that follows the camera

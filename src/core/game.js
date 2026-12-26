@@ -13,12 +13,12 @@ import { storeSave } from '../services/save.js';
 const MAX_STEP = 1 / 15;
 const FADE_SECONDS = 0.6;
 const SKIP_SECONDS = 0.6; // how long to hold the key, so that nobody skips by accident
-const VILLAGE_PIECES = ['village', 'hero', 'dragon'];
+const CHARACTERS = ['hero', 'dragon'];
 
 /**
  * The order of the opening: title, cinematic, loading screen, village.
- * The village's files download while the cinematic plays. It is built behind the loading screen,
- * so that the work never makes the cinematic stutter.
+ * The village is built before the title appears, because the second half of the cinematic is shot in it.
+ * The hero and the dragon download while the cinematic plays, and are built behind the loading screen.
  *
  * Address options: ?skip goes straight to the village, ?standin=... uses stand-ins,
  * ?manual stops the clock so that game.step(seconds) moves it, ?debug shows frame details.
@@ -35,6 +35,7 @@ export class Game {
     this.audio = new Audio(save.settings);
     this.env = createEnvironment();
     this.stage = null;
+    this.world = null;
     this.paused = false;
     this.time = 0;
     this.fade = 1;
@@ -69,13 +70,24 @@ export class Game {
       return;
     }
 
-    const cinematic = await createPiece('cinematic', this.context, (value) => this.ui.setOpening(value));
+    const opening = new Progress();
+    const steps = ['village', 'cinematic'].map((name) => {
+      const set = opening.add(name, registry[name].weight);
+      return (value) => {
+        set(value);
+        this.ui.setOpening(opening.value);
+      };
+    });
+    prefetchPiece('cinematic', this.context.store);
+    this.world = await createPiece('village', this.context, steps[0]);
+    this.context.world = this.world;
+    const cinematic = await createPiece('cinematic', this.context, steps[1]);
     this.setStage(cinematic, profiles.cinematic);
     this.fadeTarget = 0;
     const start = await this.ui.title({ returning: this.save.dragons.length > 0, settings: this.save.settings });
     this.audio.unlock();
 
-    VILLAGE_PIECES.forEach((name) => prefetchPiece(name, this.context.store));
+    CHARACTERS.forEach((name) => prefetchPiece(name, this.context.store));
     if (start === 'film') await this.#playCinematic(cinematic);
 
     const loading = await createPiece('loading', this.context, ignore);
@@ -149,12 +161,13 @@ export class Game {
 
   /** Loads the pieces of the village side by side and prepares them for drawing. */
   async #loadVillage(progress) {
-    const setters = VILLAGE_PIECES.map((name) => progress.add(name, registry[name].weight));
+    const names = this.world ? CHARACTERS : ['village', ...CHARACTERS];
+    const setters = names.map((name) => progress.add(name, registry[name].weight));
     const prepared = progress.add('prepare', 2);
-    const [world, hero, dragons] = await Promise.all(
-      VILLAGE_PIECES.map((name, i) => createPiece(name, this.context, setters[i])),
-    );
-    return { world, hero, dragons, prepared };
+    const pieces = await Promise.all(names.map((name, i) => createPiece(name, this.context, setters[i])));
+    if (!this.world) this.world = pieces.shift();
+    const [hero, dragons] = pieces;
+    return { world: this.world, hero, dragons, prepared };
   }
 
   async #enterVillage(loadingPieces) {
@@ -207,7 +220,7 @@ export class Game {
     if (quality !== this.save.settings.quality) {
       this.governor = new ResolutionGovernor();
       this.view.setScale(1);
-      this.village?.world.setDetail?.(1);
+      this.world?.setDetail?.(1);
       this.view.setQuality(this.save.settings.quality);
     }
     storeSave(this.save);
@@ -220,7 +233,7 @@ export class Game {
       last = now;
       if (this.governor.frame(dt)) {
         if (this.view.scale !== this.governor.scale) this.view.setScale(this.governor.scale);
-        this.village?.world.setDetail?.(this.governor.detail);
+        this.world?.setDetail?.(this.governor.detail);
       }
       this.frameTime = dt;
       this.step(Math.min(dt, MAX_STEP));

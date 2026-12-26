@@ -17,6 +17,8 @@ export async function create({ renderer, assets, quality, onProgress }) {
 
   return {
     object: valley.object,
+    /** The valley itself, for the opening film, which is shot in it. */
+    valley,
     title: { title: 'Rowanstead', text: 'The village under the old rowan' },
     heightAt,
     collide: valley.collide,

@@ -48,36 +48,22 @@ void main(){ ${CLIP}
   #else
     vec4 t=texture(tN,(P.xz+HALF)/(2.*HALF)); vec3 N; N.xz=(t.rg*255.-128.)/127.; N.y=sqrt(max(.02,1.-dot(N.xz,N.xz))); N=normalize(N); float ao=t.b,flow=t.a; vec4 land=landAt(P.xz);
   #endif
-  vec3 bw=pow(abs(N),vec3(4.)); bw/=bw.x+bw.y+bw.z;
-  float near=exp(-dist*.0045), mid=exp(-dist*.0011);
-  // sculpted rock relief, projected from three sides
-  vec4 nx=nz(P.zy*vec2(.021,.013)),nzz=nz(P.xy*vec2(.021,.013)),ny=nz(P.xz*.02);
-  vec4 fx=nz(P.zy*vec2(.11,.05)),fz=nz(P.xy*vec2(.11,.05));
-  float big=nx.r*bw.x+nzz.r*bw.z+ny.r*bw.y, fine=fx.g*bw.x+fz.g*bw.z+nz(P.xz*.13).g*bw.y;
-  float slope=1.-N.y;
-  float lay=P.y*.052+(big-.5)*1.7+P.x*.004; float band=abs(fract(lay)-.5)*2.; float strata=smoothstep(.0,.28,band)*(1.-.35*smoothstep(.55,1.,band)); float bandId=fract(sin(floor(lay)*17.31)*437.5);
-  float cr=smoothstep(.40,.52,abs(fine-.5)*2.+big*.55);
-  vec3 rock=mix(vec3(.135,.120,.115),vec3(.335,.285,.235),big*1.25-.12); rock=mix(rock,vec3(.225,.235,.265),bandId*.55); rock*=.62+.42*strata; rock*=.80+.42*fine;
-  float gold; vec3 grass=meadow(P.xz,P.y,gold);
-  float gr=smoothstep(.40,.24,slope+(big-.5)*.30+(fine-.5)*.14);
-  float moss=smoothstep(.44,.66,big*.55+fine*.35+(1.-strata)*.35+N.y*.35)*smoothstep(380.,180.,P.y); vec3 mossC=mix(vec3(.075,.125,.032),vec3(.185,.235,.055),fine*1.3-.1);
-  vec3 c=mix(rock,mossC,moss*.88);
-  // distant meadow gets the same wind ripples as the blades
-  vec2 g=gust(P.xz); vec3 gc=grass*(.74+.42*g.x*gold+.34*nz(P.xz*vec2(.09,.05)).b); 
-  float tuft=nz(P.xz*.31).b; gc*=mix(1.,.62+.76*tuft,near*.8);
-  float wood=smoothstep(.50,.60,nz(P.xz*.0041+.21).g)*smoothstep(520.,300.,P.y); gc=mix(gc,vec3(.075,.110,.032),wood*.55*(1.-gold*.6));
-  c=mix(c,gc,gr);
-  // relief from the noise slopes, laid over the ground from three sides
-  vec4 rx=texture(tRel,P.zy*vec2(.021,.013))*2.-1.,rz=texture(tRel,P.xy*vec2(.021,.013))*2.-1.,ry=texture(tRel,P.xz*.03)*2.-1.; vec4 qx=texture(tRel,P.zy*vec2(.11,.05))*2.-1.,qz=texture(tRel,P.xy*vec2(.11,.05))*2.-1.,qy=texture(tRel,P.xz*.13)*2.-1.;
-  vec2 ax=rx.xy*1.1+rx.zw*.7+qx.zw*.9*near,az=rz.xy*1.1+rz.zw*.7+qz.zw*.9*near,ay=ry.xy*.35+ry.zw*.35*near+qy.zw*.55*near;
-  float kb=mix(.30,1.15,1.-gr)*mix(.45,1.,mid); vec3 Nn=normalize(N+kb*(vec3(0.,ax.y,ax.x)*bw.x+vec3(az.x,az.y,0.)*bw.z+vec3(ay.x,0.,ay.y)*bw.y));
-  // wet dark stone and pebble shore at the waterline
-  float sh=smoothstep(2.6,.3,P.y+(fine-.5)*2.); c=mix(c,mix(vec3(.24,.205,.155),vec3(.35,.30,.23),fine)*(.55+.5*smoothstep(-.2,1.4,P.y)),sh*smoothstep(.55,.2,slope)); c*=mix(1.,.6,smoothstep(1.6,.0,P.y));
+  // carved, not photographed: big planes, a few soft tones, clean snow. No grain, no cracks.
+  float near=exp(-dist*.0045); float big=nz(P.xz*.0042+P.y*.0021).r, fine=nz(P.xz*.019+P.y*.008).g; float slope=1.-N.y; float tuft=.5;
+  #ifndef FAR
+    vec4 t2=textureLod(tN,(P.xz+HALF)/(2.*HALF),2.6); vec3 Nb; Nb.xz=(t2.rg*255.-128.)/127.; Nb.y=sqrt(max(.02,1.-dot(Nb.xz,Nb.xz))); Nb=normalize(Nb); N=normalize(mix(N,Nb,.62)); slope=1.-N.y;
+  #endif
+  vec3 rock=mix(vec3(.135,.155,.195),vec3(.27,.295,.335),smoothstep(.36,.62,big)); rock=mix(rock,rock*vec3(.72,.78,.90),smoothstep(60.,-5.,P.y)*.7);
+  rock=mix(rock,vec3(.40,.43,.47),smoothstep(.10,.55,N.y)*.45); // pale worn edges where a face turns up
+  float gold; vec3 grass=meadow(P.xz,P.y,gold); float gr=smoothstep(.36,.28,slope+(big-.5)*.16);
+  vec3 mossC=mix(vec3(.13,.19,.10),vec3(.22,.27,.12),fine); vec3 c=mix(rock,mossC,smoothstep(.62,.50,slope+(big-.5)*.3)*smoothstep(240.,90.,P.y)*.75);
+  vec2 g=gust(P.xz); c=mix(c,grass*(.86+.24*g.x*gold),gr); vec3 Nn=N;
+  float sh=smoothstep(2.4,.6,P.y); c=mix(c,vec3(.26,.27,.27),sh*smoothstep(.55,.2,slope)); c*=mix(1.,.7,smoothstep(1.4,.0,P.y));
   float path=sat(land.r*1.25+(fine-.5)*.5*step(.05,land.r)); vec3 earth=mix(vec3(.215,.140,.078),vec3(.345,.245,.145),fine); c=mix(c,earth,path*.92*smoothstep(.6,.3,slope));
   float soil=land.g; if(soil>.02&&land.b<.1) c=mix(c,mix(vec3(.105,.062,.036),vec3(.235,.145,.082),smoothstep(.55,1.,soil))*(.85+.3*fine),smoothstep(.05,.4,soil));
   if(land.b>.1) c=mix(c,mix(vec3(.20,.13,.06),vec3(.62,.46,.13)*(.8+.5*g.x),smoothstep(.55,.95,land.b)),smoothstep(.1,.5,land.b));
-  float cd=coldAt(P.xz); float snow=smoothstep(300.,430.,P.y+(big-.5)*150.+(fine-.5)*40.)*smoothstep(.52,.26,slope+(fine-.5)*.2); snow=max(snow,cd*smoothstep(.70,.42,slope+(fine-.5)*.34+(1.-strata)*.18+(big-.5)*.2)); c=mix(c,mix(vec3(dot(c,vec3(.33))),c,.45)*vec3(.80,.90,1.02),cd*.8); c=mix(c,vec3(.80,.85,.93)*(.86+.2*tuft),snow);
-  ao=mix(1.,ao*ao*1.1,.92)*mix(.72,1.08,strata*(1.-gr)+gr); ao=min(ao,1.);
+  float cd=coldAt(P.xz); float snow=smoothstep(300.,360.,P.y+(big-.5)*120.)*smoothstep(.50,.43,slope+(big-.5)*.14); snow=max(snow,cd*smoothstep(.58,.50,slope+(big-.5)*.26)); c=mix(c,mix(vec3(dot(c,vec3(.33))),c,.6)*vec3(.86,.95,1.04),cd*.6); c=mix(c,vec3(.80,.86,.94),snow);
+  ao=mix(1.,ao,.75);
   vec3 o=shade(c,Nn,P,ao,grass*gold*gr*.10*(1.-snow),.05+.20*gr);
   o+=snow*uSunCol*pow(sat(dot(Nn,uSun)),2.)*.05*ridgeSun(P); 
   gl_FragColor=vec4(o,1.); }`;
@@ -118,15 +104,15 @@ export function makeWater(scene) {
 varying vec3 vW; uniform sampler2D tR; uniform float uHasR;
 vec3 wv(vec2 p,float s,vec2 d){ vec2 e=vec2(.35,0.); vec2 q=p*s+d*uTime; float a=nz(q).b,b=nz(q+e.xy*s).b,c=nz(q+e.yx*s).b; return vec3(a-b,0.,a-c); }
 void main(){ vec3 P=vW; float dist=distance(P,cameraPosition); vec3 V=normalize(cameraPosition-P); 
-  float calm=nz(P.xz*.004+uTime*.004).r; float amp=mix(.35,1.,smoothstep(.35,.65,calm));
-  vec3 n=(wv(P.xz,.020,vec2(.012,.017))*2.1+wv(P.xz,.061,vec2(-.02,.026))*1.5+wv(P.xz+7.,.19,vec2(.05,-.04))*.9*exp(-dist*.012))*amp; vec3 N=normalize(vec3(n.x*1.3,1.,n.z*1.3)/vec3(1.+dist*.0035,1.,1.+dist*.0035));
+  float calm=nz(P.xz*.004+uTime*.004).r; float amp=mix(.22,.62,smoothstep(.35,.65,calm));
+  vec3 n=(wv(P.xz,.020,vec2(.012,.017))*1.7+wv(P.xz,.052,vec2(-.02,.026))*.9)*amp; vec3 N=normalize(vec3(n.x*1.3,1.,n.z*1.3)/vec3(1.+dist*.0035,1.,1.+dist*.0035));
   float depth=-hTex(P.xz); vec3 R=reflect(-V,N); R.y=abs(R.y); vec3 rc=skyBase(R);
   if(uHasR>.5){ vec2 s=gl_FragCoord.xy/vec2(textureSize(tR,0))*.5; s.y=1.-s.y; s+=N.xz*vec2(.42,.62)*mix(1.,.35,sat(dist*.002)); vec3 q=texture(tR,clamp(s,.002,.998)).rgb; rc=mix(q,skyBase(R),.10); }
   float f=.03+.97*pow(1.-sat(dot(N,V)),4.6);
-  float sh=ridgeSun(P); vec3 deep=mix(vec3(.010,.050,.060),vec3(.018,.105,.110),calm); vec3 shallow=vec3(.11,.24,.19); vec3 body=mix(shallow,deep,smoothstep(0.,7.5,depth)); body*=ambient(vec3(0.,1.,0.))*2.4+uSunCol*sh*.36*uSun.y*2.4;
+  float sh=ridgeSun(P); vec3 deep=mix(vec3(.016,.075,.095),vec3(.028,.130,.150),calm); vec3 shallow=vec3(.11,.24,.19); vec3 body=mix(shallow,deep,smoothstep(0.,7.5,depth)); body*=ambient(vec3(0.,1.,0.))*2.4+uSunCol*sh*.36*uSun.y*2.4;
   float cd=coldAt(P.xz); body*=mix(vec3(1.),vec3(.75,.62,.72),cd); vec3 c=mix(body,rc,f);
-  float fl=nz(P.xz*.0125+.2).r*.62+nz(P.xz*.047).g*.38; float fm=smoothstep(.585,.600,fl+.10*(cd-1.)+.02*calm)*step(.05,cd); if(fm>0.){ float in1=smoothstep(.60,.66,fl); vec3 ic=mix(vec3(.30,.50,.58),vec3(.80,.87,.94),in1*.7+.3*nz(P.xz*.11).b); c=mix(c,shade(ic,normalize(N+vec3(0.,2.,0.)),P+vec3(0.,.3,0.),1.,vec3(0.),.1),fm*.94); }
-  vec3 H=normalize(V+uSun); float gl=pow(sat(dot(normalize(N+vec3(n.x,0.,n.z)*.9),H)),340.); c+=uSunCol*gl*5.5*sh; 
+  float fl=nz(P.xz*.0095+.2).r*.86+nz(P.xz*.03).g*.14; float fm=smoothstep(.60,.608,fl+.10*(cd-1.)+.02*calm)*step(.05,cd); if(fm>0.){ float in1=smoothstep(.60,.66,fl); vec3 ic=mix(vec3(.42,.62,.70),vec3(.84,.90,.96),in1); c=mix(c,shade(ic,normalize(N+vec3(0.,2.,0.)),P+vec3(0.,.3,0.),1.,vec3(0.),.1),fm*.94); }
+  vec3 H=normalize(V+uSun); float gl=pow(sat(dot(normalize(N+vec3(n.x,0.,n.z)*.9),H)),340.); c+=uSunCol*gl*2.2*sh; 
   float fo=nz(P.xz*.09+uTime*.012).b*.6+nz(P.xz*.31-uTime*.02).b*.4; float line=smoothstep(1.35,.05,depth+(fo-.5)*1.7+.18*sin(uTime*.9+P.x*.05)); vec3 fc=vec3(.80,.86,.86)*(ambient(vec3(0.,1.,0.))*1.3+uSunCol*sh*.32); c=mix(c,fc,line*.72*smoothstep(.42,.62,fo+.12));
   if(depth<-.6) discard; gl_FragColor=vec4(c,1.); }` });
   const w = new THREE.Mesh(g, m); w.frustumCulled = false; w.position.set(0, 0, 0); scene.add(w); return w;

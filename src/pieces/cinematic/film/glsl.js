@@ -40,7 +40,7 @@ vec3 skyBase(vec3 d){
   vec3 mid=mix(vec3(.05,.085,.17),mix(vec3(.30,.47,.60),vec3(.52,.60,.58),to),uDawn);
   vec3 hor=mix(mix(vec3(.10,.13,.23),vec3(.42,.24,.22),to*to),mix(vec3(.66,.62,.64),vec3(1.25,.80,.42),to*to),uDawn);
   vec3 c=mix(hor,mid,smoothstep(0.,.30,h)); c=mix(c,zen,smoothstep(.16,.85,h));
-  float l=dot(c,vec3(.3,.5,.2)); c=mix(c,l*mix(vec3(.80,.97,1.16),vec3(1.02,1.0,.98),to*to)*.92,uCold*.86);
+  float l=dot(c,vec3(.3,.5,.2)); c=mix(c,l*mix(vec3(.62,.92,1.26),vec3(.94,1.0,1.06),to*to)*.98,uCold*.86);
   float s=max(dot(d,uSun),0.); c+=uSunCol*(.035*pow(s,6.)+.10*pow(s,48.));
   return c;
 }
