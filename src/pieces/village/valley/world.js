@@ -1,4 +1,4 @@
-// The layout of Rowanstead: heights, paths, river, planting masks and where everything stands.
+// The layout of Rowanstead, the starting village of Goldvale: heights, paths, river, planting masks and where everything stands.
 // Units are metres. +x is east, +z is south. The hero is 1.6 m tall.
 import { noise, fbm, smooth, clamp, lerp, rng } from './noise.js';
 
@@ -71,6 +71,12 @@ export const FENCES = [
   [[6.2, 40], [5.6, 50], [2, 62]], [[-1.5, 38], [-1.6, 50], [-5, 62]], [[40, -6.5], [30, -7.2], [21, -6.5]],
 ];
 
+// a long curled rise in the wheat, just big enough to make you wonder: [x, z, radius, height]
+export const MOUND = { x: 24, z: 78 };
+const COIL = Array.from({ length: 13 }, (_, i) => { const t = i / 12, a = 0.5 + t * 4.7, q = 5.4 - t * 0.9; return [MOUND.x + Math.cos(a) * q, MOUND.z + Math.sin(a) * q * 0.86, 3.5 - 1.9 * Math.abs(t - 0.4) ** 1.2 * 1.6, 2.9 - 2.5 * Math.abs(t - 0.38) ** 1.1 * 1.35]; });
+// second wheat field, over the river
+const east = (x, z) => { const a = (x - 122) * 0.97 + (z - 34) * 0.24, b = -(x - 122) * 0.24 + (z - 34) * 0.97; return Math.max(Math.abs(a) - 27, Math.abs(b) - 24); };
+
 // ---------- ground height ----------
 const bump = (d2, r) => { const t = clamp(1 - d2 / (r * r)); return t * t * (3 - 2 * t); };
 export function height(x, z) {
@@ -85,11 +91,16 @@ export function height(x, z) {
   // the north side climbs in two broad steps, so the hall sits above the green and the clearing above the hall
   const wob = 5 * (noise(x * 0.05 + 12, z * 0.02) - 0.5), side = smooth(-62, -47, x) * smooth(62, 42, x);
   h += side * (4.1 * smooth(-19.5, -25, z + wob) + 3.2 * smooth(-58, -74, z + wob));
+  if (Math.abs(x - MOUND.x) < 12 && Math.abs(z - MOUND.z) < 12) { let m = 0; for (const [cx, cz, cr, ch] of COIL) m = Math.max(m, ch * bump((x - cx) ** 2 + (z - cz) ** 2, cr)); h += m; }
   if (r > 240) {
+    // valley walls to the west and east, cold peaks at its head
+    const ax = x - (70 - 0.22 * z), wall = smooth(210, 640, Math.abs(ax)), rg = 1 - Math.abs(2 * fbm(x * 0.0042 + 3, z * 0.0042 + 60, 4) - 1);
+    h += wall * (26 + 44 * rg) * smooth(240, 420, r);
+    const pk = 1 - Math.abs(2 * fbm(x * 0.0019 + 12, z * 0.0019 + 33, 5) - 1); h += smooth(1000, 1850, r) * (10 + 215 * pk * pk) * smooth(900, -500, z);
     const a = smooth(520, 1500, r);
     h += (fbm(x * 0.004 + 20, z * 0.004, 3) - 0.45) * 16 * smooth(240, 600, r);
     const rid = 1 - Math.abs(2 * fbm(x * 0.0016 + 7, z * 0.0016 + 2, 4) - 1);
-    h += a * (18 + 150 * rid * rid * (0.45 + 0.9 * noise(x * 0.0011 + 5, z * 0.0011 + 90)));
+    h += a * (14 + 95 * rid * rid * (0.45 + 0.9 * noise(x * 0.0011 + 5, z * 0.0011 + 90)));
   }
   h = Math.max(h, 0.15 + 0.35 * noise(x * 0.06, z * 0.06));
   const rd = riverDist(x, z);
@@ -121,7 +132,8 @@ export function masks(x, z, h) {
   const pd = pathDist(x, z), [fx, fz] = toField(x, z);
   const fd = Math.max(Math.abs(fx) - FIELD.hx, Math.abs(fz) - FIELD.hz);
   // golden barley on the south rise, wild gold on the hill and over the river
-  let barley = smooth(66, 74, z + 7 * (n2 - 0.5) + 0.05 * x) * smooth(150, 138, z) * smooth(74, 60, Math.abs(x - 4) + 12 * (n2 - 0.5));
+  let barley = smooth(66, 74, z + 7 * (n2 - 0.5) + 0.05 * x) * smooth(150, 138, z) * smooth(112, 98, Math.abs(x - 4) + 12 * (n2 - 0.5));
+  barley = Math.max(barley, smooth(0.5, -1.2, east(x, z) + (n1 - 0.5) * 1.5));
   let gold = smooth(0.49, 0.70, n2 + 0.12 * smooth(30, 0, Math.hypot(x + 86, z + 62) - 18) + 0.1 * smooth(90, 120, x)) * smooth(46, 70, r) * 0.85;
   gold *= smooth(20, 32, Math.hypot(x - 16, (z + 95) * 1.1));
   gold = Math.max(gold, barley);
@@ -135,11 +147,17 @@ export function masks(x, z, h) {
   dirt = Math.max(dirt, 0.9 * smooth(1.3, 0.2, hd));
   let g = lerp(0.2, 0.44, smooth(26, 62, r)) + 0.2 * (n1 - 0.4);
   g = lerp(g, 0.72 + 0.2 * n1, gold); g = lerp(g, 1.12 + 0.1 * n1, barley);
+  const md = Math.hypot(x - MOUND.x, (z - MOUND.z) / 0.86); // green hollow inside the curl, shorter wheat on its back
+  gold *= smooth(1.7, 2.6, md); g = lerp(lerp(0.32, 0.7, smooth(1.7, 2.6, md)), g, smooth(7, 9.5, md));
   const rd = riverDist(x, z);
+  if (Math.abs(z - 21) < 1.5 && x > 49.4 && x < 57.5) g = 0; // flat washing stones
   const reeds = smooth(-0.95, -0.7, h) * smooth(0.0, -0.35, h) * smooth(0.45, 0.6, noise(x * 0.12 + 70, z * 0.12)) * (rd < 22 ? 1 : 0) * smooth(9, 15, Math.hypot(x - 55, z - 15)) * smooth(4, 8, Math.hypot(x - 63, z + 9));
   g = lerp(g, 1.25, reeds);
   g *= smooth(-0.95, -0.72, h) * smooth(-0.15, 0.75, pd + (n1 - 0.5) * 0.7) * smooth(0.95, 0.35, dirt) * smooth(-0.1, 0.5, hd);
-  if (fd < 0.8) g *= smooth(0, 0.8, fd);
+  if (fd < 2) { // only the green balks between strips carry grass
+    const balk = Math.min(Math.abs(fz + 7.8), Math.abs(fz), Math.abs(fz - 7.8)) < 0.75 && Math.abs(fx) < 15.4;
+    gold *= smooth(0, 2, fd); if (fd < 0.8) g = balk ? 0.2 : lerp(0, Math.min(g, 0.4), smooth(0, 0.8, fd));
+  }
   return { pd, gold, g: Math.max(0, g), dirt, barley, reeds };
 }
 
@@ -148,12 +166,12 @@ export function masks(x, z, h) {
 export function trees() {
   const R = rng(77), near = [], far = [];
   const put = (k, x, z, s) => near.push({ k, x, z, y: height(x, z) - 0.12, s: s * (0.92 + R() * 0.16), r: R() * 6.283, v: Math.floor(R() * 3), t: R() });
-  [[0, -7.5, 100, 1.4], [0, -25, 33, 1.05], [0, 50, -46, 1.15], [0, -30, -47, 1.2], [0, 38, 24, 0.8], [0, -21, -58, 1.05], [0, 92, 12, 1.15], [0, -76, 45, 1.1], [0, -34, 56, 0.9], [0, 84, -36, 1],
-    [2, 49, -20, 1], [2, 52.5, -24, 0.86], [2, 50, 30, 1.05], [2, 53, 34, 0.85], [2, 79, 22, 1.1], [2, 82, 25, 0.9], [2, 18, -56, 0.95], [2, -20, 46, 0.95], [2, -23, 49, 0.8], [2, 96, 60, 1.1],
-    [1, -47, -44, 1.05], [1, -52, -49, 1.25], [1, -45, -52, 0.85], [1, 41, -57, 1.1], [1, 46, -62, 1.3], [1, 5, -62, 1.05], [1, 0, -66, 1.25], [1, -4, -61, 0.8], [1, -92, -20, 1.2], [1, -97, -26, 0.95], [1, -88, -26, 0.8], [1, 104, 34, 1.15], [1, 109, 38, 0.9],
-    [1, -58, 84, 1.25], [1, -63, 88, 1.0], [1, -55, 90, 0.8], [0, 62, 92, 1.0], [3, -64, 80, 1.2], [3, 57, 88, 1.1],
-    [3, -31, -29, 0.8], [3, 9.5, -41, 0.9], [3, -29, 26, 0.9], [3, 44, -31, 0.9], [3, 54, 27, 1], [3, 23, -31, 0.7], [3, -43, -39, 1.1], [3, -68, 38, 1], [3, 20, 66, 1], [3, 57, 38, 1.1], [3, 86, 8, 1.2], [3, -15, -50, 1], [3, 58, -30, 1]].forEach(a => put(...a));
-  const ok = (x, z, gap) => riverDist(x, z) > 12 && pathDist(x, z) > 2.6 && Math.hypot(x - 16, z + 94) > 24 + 5 * noise(x * .2, z * .2) && Math.hypot(x + 84, z + 60) > 41
+  [[0, -7.5, 100, 1.4], [0, -25, 33, 1.05], [0, 50, -46, 1.15], [0, -30, -47, 1.2], [0, 38, 24, 0.8], [0, -21, -58, 1.05], [0, 88, 15, 1.1], [0, -76, 45, 1.1], [0, -34, 56, 0.9], [0, 84, -36, 1],
+    [2, 49, -20, 1], [2, 52.5, -24, 0.86], [2, 50, 30, 1.05], [2, 53, 34, 0.85], [2, 79, 22, 1.1], [2, 82, 25, 0.9], [2, 18, -56, 0.95], [2, -20, 46, 0.95], [2, -23, 49, 0.8], [2, 90, 66, 1.1],
+    [1, -47, -44, 1.05], [1, -52, -49, 1.25], [1, -45, -52, 0.85], [1, 41, -57, 1.1], [1, 46, -62, 1.3], [1, 5, -62, 1.05], [1, 0, -66, 1.25], [1, -4, -61, 0.8], [1, -92, -20, 1.2], [1, -97, -26, 0.95], [1, -88, -26, 0.8], [1, 153, 30, 1.15], [1, 157, 35, 0.9],
+    [1, -58, 84, 1.25], [1, -63, 88, 1.0], [1, -55, 90, 0.8], [0, 72, 96, 1.0], [3, -64, 80, 1.2], [3, 57, 88, 1.1],
+    [3, -31, -29, 0.8], [3, 9.5, -41, 0.9], [3, -29, 26, 0.9], [3, 44, -31, 0.9], [3, 54, 27, 1], [3, 23, -31, 0.7], [3, -43, -39, 1.1], [3, -68, 38, 1], [3, 57, 38, 1.1], [3, 86, 8, 1.2], [3, -15, -50, 1], [3, 58, -30, 1]].forEach(a => put(...a));
+  const ok = (x, z, gap) => riverDist(x, z) > 12 && pathDist(x, z) > 2.6 && east(x, z) > 5 && !(z > 58 && z < 146 && Math.abs(x - 4) < 104) && Math.hypot(x - 16, z + 94) > 24 + 5 * noise(x * .2, z * .2) && Math.hypot(x + 84, z + 60) > 41
     && !near.some(t => (t.x - x) ** 2 + (t.z - z) ** 2 < gap * gap);
   // the woods wrap the north and west sides
   for (let i = 0; i < 5200; i++) {

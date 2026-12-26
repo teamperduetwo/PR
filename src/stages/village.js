@@ -57,6 +57,8 @@ export class VillageStage {
     const dragon = dragons.spawn();
     this.scene.add(dragon.object);
     this.companion = new Companion(dragon, world, world.anchors.meet);
+    // Where grass should make room, with the radius in metres.
+    this.walkers = [{ x: 0, z: 0, radius: 1.3 }, { x: 0, z: 0, radius: 2 }];
     this.follow = new FollowCamera(world);
     this.camera = this.follow.camera;
     this.follow.snap(this.player.position, world.spawn.heading);
@@ -82,7 +84,11 @@ export class VillageStage {
     this.player.update(dt, t, this.follow.heading);
     this.companion.update(dt, t, this.player.position);
     this.follow.update(dt, this.input, this.player.walker);
-    this.world.update(dt, t, { camera: this.camera, player: this.player.position });
+    [this.player, this.companion].forEach(({ walker }, i) => {
+      this.walkers[i].x = walker.position.x;
+      this.walkers[i].z = walker.position.z;
+    });
+    this.world.update(dt, t, { camera: this.camera, walkers: this.walkers });
     this.craft?.update(dt, t);
     if (this.input.enabled) this.#refreshGoal();
   }
