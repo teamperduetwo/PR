@@ -7,6 +7,7 @@ import { QUALITY } from './quality.js';
 import { Bloom } from './bloom.js';
 
 const TONE_MAP_FUNCTION = {
+  film: 'FilmToneMapping',
   [NoToneMapping]: 'LinearToneMapping',
   [ACESFilmicToneMapping]: 'ACESFilmicToneMapping',
   [AgXToneMapping]: 'AgXToneMapping',
@@ -114,6 +115,11 @@ function createFinalMaterial() {
       uniform vec3 shadowTint, highlightTint, fadeColor;
       varying vec2 vUv;
       #include <tonemapping_pars_fragment>
+      // Soft shoulder and rich darks, made for the valley's painted light.
+      vec3 FilmToneMapping(vec3 x) {
+        x *= toneMappingExposure;
+        return (x * (2.2 * x + 0.10)) / (x * (2.05 * x + 0.86) + 0.17);
+      }
       float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main() {
         vec3 color = texture2D(image, vUv).rgb;

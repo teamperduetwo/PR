@@ -12,6 +12,16 @@ const GOALS = {
   explore: 'Explore the village together',
 };
 
+/** Copies a world's sun, sky and wind into the shared environment. */
+function adoptEnvironment(env, values = {}) {
+  for (const name of ['sunDirection', 'sunColor', 'skyColor', 'groundColor', 'fogColor', 'wind']) {
+    if (values[name]) env[name].copy(values[name]);
+  }
+  for (const name of ['sunIntensity', 'ambientIntensity', 'fogDensity']) {
+    if (values[name] !== undefined) env[name] = values[name];
+  }
+}
+
 /** The playable village: hero, dragon and camera in the world piece, with the first small goal. */
 export class VillageStage {
   /** Builds the stage and lets every craft team finish it. */
@@ -30,7 +40,7 @@ export class VillageStage {
     return stage;
   }
 
-  constructor({ look, input, ui, save, onSave, world, hero, dragons }) {
+  constructor({ context, look, input, ui, save, onSave, world, hero, dragons }) {
     this.input = input;
     this.ui = ui;
     this.save = save;
@@ -41,11 +51,12 @@ export class VillageStage {
     this.scene = new Scene();
     this.promptPoint = new Vector3();
     this.scene.add(world.object, hero.object);
+    adoptEnvironment(context.env, world.environment);
 
     this.player = new Player(hero, world, input);
     const dragon = dragons.spawn();
     this.scene.add(dragon.object);
-    this.companion = new Companion(dragon, world, world.anchors.dragon);
+    this.companion = new Companion(dragon, world, world.anchors.meet);
     this.follow = new FollowCamera(world);
     this.camera = this.follow.camera;
     this.follow.snap(this.player.position, world.spawn.heading);
