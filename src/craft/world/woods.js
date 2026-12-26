@@ -88,9 +88,12 @@ void main(){
   fs: /* glsl */`
 uniform sampler2D uColour, uSlope; varying vec2 vU; varying vec3 vP, vTone; varying vec2 vTurn; varying float vFade, vS;
 void main(){ ${DISSOLVE}
-  vec4 t = texture2D(uColour, vU); float lod = max(0., log2(max(length(dFdx(vU)*${VIEWS * CELL}.), length(dFdy(vU)*${rows * CELL}.))));
+  vec2 dx = dFdx(vU), dy = dFdy(vU), cells = vec2(${VIEWS}., ${rows}.); float lod = max(0., log2(max(length(dx*cells), length(dy*cells))*${CELL}.));
+  // Small, distant pictures are blurred ones. Stay half a blurred pixel inside, or the next picture's trunk shows above the crown.
+  vec2 cell = floor(vU*cells); float inset = min(.5, .5*exp2(ceil(lod))/${CELL}.); vec2 uv = (cell+clamp(vU*cells-cell, inset, 1.-inset))/cells;
+  vec4 t = textureGrad(uColour, uv, dx, dy);
   float cover = t.a*(1.+lod*.16); cover = (cover-.45)/max(fwidth(cover),.0001)+.5; if(cover < .05) discard;
-  vec3 a = t.rgb/max(t.a,.05); a *= a*vTone; vec4 n = texture2D(uSlope, vU)/max(t.a,.05); float occ = sat(n.a);
+  vec3 a = t.rgb/max(t.a,.05); a *= a*vTone; vec4 n = textureGrad(uSlope, uv, dx, dy)/max(t.a,.05); float occ = sat(n.a);
   vec3 N = n.xyz*2.-1.; N = normalize(vec3(N.x*vTurn.y+N.z*vTurn.x, N.y, -N.x*vTurn.x+N.z*vTurn.y)+vec3(0.,.02,0.)); vec3 V = normalize(vP-cameraPosition);
   if(uClay>.5) a = vec3(.52,.49,.45);
   // The same light as on the full models.
