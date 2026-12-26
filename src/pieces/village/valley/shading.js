@@ -1,5 +1,6 @@
 // One light model for everything: warm sun with a soft wrapped edge, baked bounce light, cool rim, sunward haze.
 import * as THREE from 'three';
+import { movingShadowGLSL, movingShadowUniforms } from '../../../craft/light/painted.js';
 import { SUN_DIR, SUN, SKY_TOP, SKY_LOW, GI_SCALE } from './palette.js';
 import { rng, noise, fbm } from './noise.js';
 
@@ -7,8 +8,8 @@ export const U = {
   uTime: { value: 0 }, uClay: { value: 0 }, uWind: { value: 1 }, uSun: { value: new THREE.Vector3(...SUN_DIR) },
   uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uShadowFar: { value: null }, uShadowFarM: { value: new THREE.Matrix4() },
   uNoise: { value: null }, uHeight: { value: null }, uCtrl: { value: null }, uCtrl2: { value: null }, uDense: { value: 1 },
-  // optional: a moving shadow map for characters, and up to four places where grass parts (x, z, radius)
-  uCast: { value: null }, uCastM: { value: new THREE.Matrix4().makeScale(0, 0, 0) }, uPart: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(0, 0, 0)) },
+  // the shared light's moving shadows, and up to four places where grass parts (x, z, radius)
+  ...movingShadowUniforms, uPart: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(0, 0, 0)) },
 };
 export function noiseTexture() { // tileable: r fine, g broad, b streaks, a cells
   const S = 256, d = new Uint8Array(S * S * 4), til = (x, y, f, o, sx = 1) => { let v = 0; for (const [a, b, w] of [[0, 0, (1 - x) * (1 - y)], [1, 0, x * (1 - y)], [0, 1, (1 - x) * y], [1, 1, x * y]]) v += w * fbm((x - a) * f * sx + o + 40, (y - b) * f + o + 40, 4); return v; };
@@ -18,27 +19,30 @@ export function noiseTexture() { // tileable: r fine, g broad, b streaks, a cell
 const g3 = a => `vec3(${a.map(v => v.toFixed(4)).join(',')})`;
 export const COMMON = /* glsl */`
 precision highp float; precision highp sampler2D;
-uniform float uTime, uClay, uWind, uDense; uniform vec3 uSun; uniform sampler2D uShadow, uShadowFar, uNoise, uHeight, uCtrl, uCtrl2, uCast; uniform mat4 uShadowM, uShadowFarM, uCastM; uniform vec3 uPart[4];
+uniform float uTime, uClay, uWind, uDense; uniform vec3 uSun; uniform sampler2D uShadow, uShadowFar, uNoise, uHeight, uCtrl, uCtrl2; uniform mat4 uShadowM, uShadowFarM; uniform vec3 uPart[4];
 const vec3 SUN = ${g3(SUN)}; const vec3 SKYT = ${g3(SKY_TOP)}; const vec3 SKYL = ${g3(SKY_LOW)};
 float sat(float x){ return clamp(x,0.,1.); }
 float cloudShade(vec3 p){ vec2 q = (p.xz + uSun.xz/uSun.y*-p.y)*.00115 + vec2(uTime*.0016, uTime*.0005); float n = textureLod(uNoise, q, 0.).g*.7 + textureLod(uNoise, q*2.3+.3, 0.).g*.3; return mix(.42, 1., smoothstep(.36,.5,n)); }
-float castAt(vec3 p){ vec3 c=(uCastM*vec4(p,1.)).xyz; if(any(lessThan(c,vec3(.002)))||any(greaterThan(c,vec3(.998)))) return 1.; vec2 px=1.4/vec2(textureSize(uCast,0)); float s=0.; for(int i=0;i<4;i++){ float a=float(i)*1.5708+.6; s+=step(c.z-.0015,texture2D(uCast,c.xy+vec2(cos(a),sin(a))*px).r); } return s*.25; }
+${movingShadowGLSL}
+// Smooth weights over exact texels: a soft edge that never shows the map's squares. soft is the width in texels.
 float sunMapAt(vec3 p, float soft){
   vec3 c = (uShadowM*vec4(p,1.)).xyz; float s = 0.;
   if(all(greaterThan(c,vec3(.002))) && all(lessThan(c,vec3(.998)))){
-    float a0 = fract(sin(dot(floor(p.xz*37.),vec2(12.99,78.23)))*43758.5)*0.;
-    for(int i=0;i<9;i++){ float r = sqrt((float(i)+.5)/9.), a = float(i)*2.39996+a0; s += step(c.z-.0011, texture2D(uShadow, c.xy+vec2(cos(a),sin(a))*r*soft/4096.).r); }
-    return s/9.;
+    int H = soft > 3. ? 3 : 2; vec2 st = c.xy*4096.-.5, f = fract(st); ivec2 o = ivec2(floor(st)); float w = 0., inv = 1./float(H);
+    for(int y=1-H;y<=H;y++) for(int x=1-H;x<=H;x++){ vec2 d = (vec2(x,y)-f)*inv; d = 1.-d*d; d *= d; float k = d.x*d.y; w += k; s += k*step(c.z-.0011, texelFetch(uShadow,o+ivec2(x,y),0).r); }
+    return s/w;
   }
   c = (uShadowFarM*vec4(p,1.)).xyz; if(any(lessThan(c,vec3(.002)))||any(greaterThan(c,vec3(.998)))) return 1.;
   for(int i=0;i<4;i++){ float a=float(i)*1.5708+.6; s += step(c.z-.0022, texture2D(uShadowFar, c.xy+vec2(cos(a),sin(a))*1.1/2048.).r); } return s/4.;
 }
-float shadowAt(vec3 p, float soft){ return sunMapAt(p,soft)*castAt(p); }
+float shadowAt(vec3 p, float soft){ return sunMapAt(p,soft)*movingShadow(p); }
 float sunMapFast(vec3 p){ vec3 c = (uShadowM*vec4(p,1.)).xyz; if(any(lessThan(c,vec3(.002)))||any(greaterThan(c,vec3(.998)))){ c=(uShadowFarM*vec4(p,1.)).xyz; if(any(lessThan(c,vec3(.002)))||any(greaterThan(c,vec3(.998)))) return 1.; return step(c.z-.0022, texture2D(uShadowFar,c.xy).r);} float s=0.; for(int i=0;i<4;i++){ float a=float(i)*1.5708+.6; s+=step(c.z-.0013, texture2D(uShadow, c.xy+vec2(cos(a),sin(a))*2.2/4096.).r);} return s*.25; }
-float shadowFast(vec3 p){ return sunMapFast(p)*castAt(p); }
+float shadowFast(vec3 p){ return sunMapFast(p)*movingShadow(p); }
 vec3 hazeColor(vec3 V){ float s = max(dot(V,uSun),0.); vec3 h = mix(vec3(.60,.73,.80), vec3(.86,.80,.64), sat(.5+.5*dot(normalize(V.xz+1e-4),normalize(uSun.xz)))); return h + vec3(1.,.72,.34)*(pow(s,6.)*.27 + pow(s,40.)*.45); }
 vec3 haze(vec3 c, vec3 P){ vec3 d = P-cameraPosition; float D = length(d); vec3 V = d/D;
-  float lowmist = exp(-max(P.y-1.,0.)*.09)*smoothstep(40.,280.,D)*.10; float f = 1.-exp(-pow(D*.00082,1.15)); f = sat(f+lowmist*(1.-f))*mix(1.,.30,sat((cameraPosition.y-25.)/150.)); f*=mix(1.,.66,smoothstep(80.,230.,P.y)); return mix(c, hazeColor(V), f*.93); }
+  float lowmist = exp(-max(P.y-1.,0.)*.09)*smoothstep(40.,280.,D)*.10; float f = 1.-exp(-pow(D*.00082,1.15)); f = sat(f+lowmist*(1.-f))*mix(1.,.30,sat((cameraPosition.y-25.)/150.)); f*=mix(1.,.54,smoothstep(80.,230.,P.y));
+  // The hills between the village and the mountains take a cool tone, so each distance reads as its own layer.
+  float hills = smoothstep(230.,430.,D)*(1.-smoothstep(700.,1300.,D)); return mix(c, mix(hazeColor(V), vec3(.47,.66,.80), hills*.6), f*.93); }
 float hash2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 // flecks of gold: they wink as the eye moves past
 vec3 flecks(vec2 q, vec3 V, float amt){ vec2 c=floor(q*6.5), f=fract(q*6.5)-.5; float h=hash2(c); f-=(vec2(hash2(c+3.),hash2(c+7.))-.5)*.6; float on=step(1.-.075*amt,h)*smoothstep(.17,.05,length(f)); float tw=pow(.5+.5*sin(h*900.+dot(V,vec3(31.,17.,23.))+uTime*(.7+h)),6.); return vec3(2.6,1.55,.35)*on*(.10+1.5*tw); }
@@ -232,3 +236,13 @@ void main(){ vec2 uv=vP.xz/400.+.5; bool ins=all(greaterThan(uv,vec2(0.)))&&all(
   vec3 H=normalize(uSun-V); c+=SUN*pow(sat(dot(N,H)),320.)*1.6*sh; c+=SUN*.10*smoothstep(.70,.82,c0*.6+b*.4)*sh*sat(dot(V,uSun)*.6+.5);
   c+=flecks((vP.xz+V.xz/max(-V.y,.2)*dep*.6)*.8,V,1.4)*smoothstep(1.7,.4,dep)*sh*(ins?1.:0.)*(1.-smoothstep(15.,45.,D))*(1.-uClay); float ring=dep+ (a-.5)*.35+.05*sin(uTime*.9+a*9.); float foam=ins?(smoothstep(.16,.05,ring)*.8+smoothstep(.05,.02,abs(ring-.36))*.4*smoothstep(.45,.6,b)):0.; c=mix(c,vec3(.92,.95,.90)*(.35+.75*sh),sat(foam)); if(uClay>.5) c=vec3(.45,.48,.50)*(.6+.4*sh)+F*.2;
   gl_FragColor=vec4(haze(c,vP),ins?sat(smoothstep(-.02,.75,dep)*.62+.30+F*.4+foam):1.); }`.replace('attribute_none', '') });
+
+// The shader's cloudShade, for things that are lit elsewhere, such as characters.
+export function cloudShadeAt(x, y, z) {
+  const { data, width: S } = U.uNoise.value.image, { x: sx, y: sy, z: sz } = U.uSun.value, t = U.uTime.value;
+  const at = (u, v) => { u = u * S - 0.5; v = v * S - 0.5; const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, g = (m, n) => data[((n & (S - 1)) * S + (m & (S - 1))) * 4 + 1] / 255;
+    return (g(i, j) * (1 - a) + g(i + 1, j) * a) * (1 - b) + (g(i, j + 1) * (1 - a) + g(i + 1, j + 1) * a) * b; };
+  const u = (x - sx / sy * y) * 0.00115 + t * 0.0016, v = (z - sz / sy * y) * 0.00115 + t * 0.0005;
+  const n = at(u, v) * 0.7 + at(u * 2.3 + 0.3, v * 2.3 + 0.3) * 0.3, k = Math.min(1, Math.max(0, (n - 0.36) / 0.14));
+  return 0.42 + 0.58 * k * k * (3 - 2 * k);
+}

@@ -2,6 +2,7 @@ import { Scene, Vector3 } from 'three';
 import { applyCraft } from '../craft/index.js';
 import { Companion } from '../play/companion.js';
 import { FollowCamera } from '../craft/camera/followCamera.js';
+import { ARRIVAL } from '../craft/camera/shots.js';
 import { Player } from '../play/player.js';
 
 const GREET_DISTANCE = 6;
@@ -9,9 +10,9 @@ const GREET_DISTANCE = 6;
 const HEAD_FORWARD = 2.5;
 const HEAD_HEIGHT = 2.9;
 const GOALS = {
-  meet: 'Find the dragon waiting in the village',
-  greet: 'Say hello to the dragon',
-  explore: 'Explore the village together',
+  meet: { title: 'Someone is waiting', text: 'A dragon has come down to the path.' },
+  greet: { title: 'Greet the dragon', text: 'Slowly. Let it look at you first.' },
+  explore: { title: 'Walk the valley together', text: 'It will stay at your side.' },
 };
 
 /** Copies a world's sun, sky and wind into the shared environment. */
@@ -61,8 +62,9 @@ export class VillageStage {
     this.companion = new Companion(dragon, world, world.anchors.meet);
     // Where grass should make room, with the radius in metres.
     this.walkers = [{ x: 0, z: 0, radius: 1.3 }, { x: 0, z: 0, radius: 2.6 }];
-    this.follow = new FollowCamera(world);
+    this.follow = new FollowCamera(world, save.settings);
     this.camera = this.follow.camera;
+    this.follow.seeOver({ position: this.companion.walker.position, radius: 1.9, height: 3 });
     this.follow.snap(this.player.position, world.spawn.heading);
     this.companion.friend = save.dragons.length > 0;
 
@@ -73,8 +75,27 @@ export class VillageStage {
   enter() {
     this.active = true;
     this.input.enabled = true;
+    if (!this.world.isStandIn) this.follow.arrive(ARRIVAL.village);
     this.ui.showControls(!this.companion.friend);
     this.#refreshGoal();
+    this.#showCompanion();
+    this.ui.announce(this.world.title ?? { title: 'The village', text: '' });
+  }
+
+  #showCompanion() {
+    this.ui.setCompanion(this.companion.friend ? { species: 'harrowhorn', name: 'Harrowhorn', text: 'At your side' } : null);
+  }
+
+  /** Directions for the compass, clockwise from north, which is -Z. */
+  #refreshCompass() {
+    const { position: from } = this.player;
+    const { position: to } = this.companion.walker;
+    const dx = to.x - from.x;
+    const dz = to.z - from.z;
+    const { heading } = this.follow;
+    this.ui.setCompass(Math.atan2(Math.sin(heading), -Math.cos(heading)), this.companion.friend ? [] : [
+      { id: 'dragon', kind: 'dragon', bearing: Math.atan2(dx, -dz), distance: Math.hypot(dx, dz) },
+    ]);
   }
 
   leave() {
@@ -94,7 +115,9 @@ export class VillageStage {
     });
     this.world.update(dt, t, { camera: this.camera, walkers: this.walkers });
     this.craft?.update(dt, t);
-    if (this.input.enabled) this.#refreshGoal();
+    if (!this.input.enabled) return;
+    this.#refreshGoal();
+    this.#refreshCompass();
   }
 
   #canGreet() {
@@ -118,7 +141,7 @@ export class VillageStage {
     point.project(this.camera);
     this.ui.setPrompt({
       key: 'E',
-      text: 'Say hello',
+      text: 'Greet',
       x: (point.x * 0.5 + 0.5) * innerWidth,
       y: (0.5 - point.y * 0.5) * innerHeight,
       onPress: () => this.#interact(),
@@ -131,7 +154,8 @@ export class VillageStage {
     this.ui.showControls(false); // whoever gets here knows how to move, and the notice needs the room
     this.save.dragons.push({ species: 'harrowhorn' });
     this.onSave();
-    this.ui.toast({ icon: 'bond', kind: 'good', title: 'A new friend', text: 'The Harrowhorn will follow you now.' });
+    this.ui.toast({ icon: 'bond', kind: 'good', title: 'A bond begins', text: 'The Harrowhorn will walk with you.' });
+    this.#showCompanion();
     this.#refreshGoal();
   }
 }

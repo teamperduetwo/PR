@@ -1,12 +1,9 @@
-/* The battle's own interface: dark timber, thin gold lines, Forum for names, Alegreya Sans to read. */
-@font-face { font-family: 'Forum'; src: url('./fonts/forum-latin-400-normal.woff2') format('woff2'); font-display: swap; }
-@font-face { font-family: 'Alegreya Sans'; font-weight: 500; src: url('./fonts/alegreya-sans-latin-500-normal.woff2') format('woff2'); font-display: swap; }
-@font-face { font-family: 'Alegreya Sans'; font-weight: 700; src: url('./fonts/alegreya-sans-latin-700-normal.woff2') format('woff2'); font-display: swap; }
+/* The battle's own interface: dark timber, thin gold lines, in the lettering of src/pieces/ui/ui.css. */
 
 .battle {
   --iron: #120d08; --iron-2: #1f1710; --bone: #ece5d3; --ash: #b9b2a1; --gold: #d8b25c; --gold-2: #f3dc9f; --rust: #c2553a; --frost: #8fb3bd;
-  --wire: #d8b25c55; --title: 'Forum', 'Palatino Linotype', serif;
-  position: absolute; inset: 0; color: var(--bone); font: 500 clamp(13px, 0.55vw + 0.75vh, 21px)/1.35 'Alegreya Sans', 'Gill Sans', sans-serif;
+  --wire: #d8b25c55; --title: var(--titles, 'Palatino Linotype', serif);
+  position: absolute; inset: 0; color: var(--bone); font: 500 clamp(13px, 0.55vw + 0.75vh, 21px)/1.35 var(--text, sans-serif);
   user-select: none; text-shadow: 0 1px 2px #000a;
 }
 .battle *, .battle *::before, .battle *::after { box-sizing: border-box; }
@@ -37,10 +34,10 @@
 .battle .do.main:hover { background: linear-gradient(#f8e2a8, #d3a84d); }
 .battle .do:disabled { background: #241b13; border-color: #ece5d322; color: #a09a8b; cursor: not-allowed; text-shadow: none; }
 .battle .wide { width: 100%; }
-.battle kbd { font: 700 0.85em/1.6 'Alegreya Sans', sans-serif; min-width: 1.7em; padding: 0 0.4em; border: 1px solid #ece5d3aa; background: #150e08cc; color: var(--bone); text-align: center; }
+.battle kbd { font: 700 0.85em/1.6 var(--text, sans-serif); min-width: 1.7em; padding: 0 0.4em; border: 1px solid #ece5d3aa; background: #150e08cc; color: var(--bone); text-align: center; }
 .battle .row { display: flex; align-items: center; gap: 0.7em; } .battle .row.apart { justify-content: space-between; }
-.battle .choice { display: flex; pointer-events: auto; } .battle .choice button { flex: 1; background: none; border: 0; border-bottom: 2px solid #ece5d333; padding: 0.4em 0.8em; color: var(--ash); font-weight: 700; }
-.battle .choice .on { border-color: var(--gold); color: var(--gold-2); }
+.battle .either { display: flex; pointer-events: auto; } .battle .either button { flex: 1; background: none; border: 0; border-bottom: 2px solid #ece5d333; padding: 0.4em 0.8em; color: var(--ash); font-weight: 700; }
+.battle .either .on { border-color: var(--gold); color: var(--gold-2); }
 .battle .bar { height: 0.42em; background: #000a; box-shadow: 0 0 0 1px #ece5d333; position: relative; }
 .battle .bar i { position: absolute; inset: 0 auto 0 0; width: calc(var(--v) * 1%); background: var(--c, var(--gold)); transition: width 0.5s; }
 
@@ -75,7 +72,7 @@
 .battle .bonus { margin-top: 0.55em; } .battle .bonus b { color: var(--gold-2); } .battle .bonus.off { color: #a29b8b; }
 
 .battle .word { position: absolute; left: 0; top: 0; font: 400 1.35em/1 var(--title); color: #fff3d2; text-shadow: 0 0 0.3em #000, 0 0 0.6em #000; white-space: nowrap; animation: battle-word 1.5s both; }
-.battle .word.tag { font: 700 0.95em/1 'Alegreya Sans', sans-serif; animation: none; color: var(--gold-2); }
+.battle .word.tag { font: 700 0.95em/1 var(--text, sans-serif); animation: none; color: var(--gold-2); }
 @keyframes battle-word { 0% { opacity: 0; margin-top: 0.4em; } 12%, 65% { opacity: 1; margin-top: 0; } 100% { opacity: 0; margin-top: -0.9em; } }
 .battle .lesson { position: absolute; left: 50%; bottom: 13.5em; translate: -50%; background: #150e08e8; box-shadow: 0 0 0 1px var(--gold); padding: 0.65em 1.2em; font-size: 1.2em; font-weight: 700; white-space: nowrap; }
 .battle .team { display: flex; gap: 0.8em; } .battle .mate { width: 8.4em; } .battle .mate .pic { width: 100%; margin-bottom: 0.3em; } .battle .mate.down { opacity: 0.35; } .battle .mate .bar + .bar { margin-top: 0.25em; height: 0.22em; --c: var(--bone); }

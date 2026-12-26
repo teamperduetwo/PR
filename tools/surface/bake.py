@@ -18,7 +18,7 @@ import numpy as np
 from PIL import Image
 
 import materials
-from paintkit import N, clamp, normals, oklab, to_linear, to_srgb, un_oklab
+from paintkit import N, clamp, normals, to_linear, to_srgb
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -26,22 +26,14 @@ ROOT = Path(__file__).resolve().parents[2]
 def lit(m, n):
     """A quick relief-lit picture, two tiles wide, to judge the painting by eye."""
     sun, sky = np.array([-0.55, 0.55, 0.63]), np.array([0, 0.3, 0.95])
-    light = np.maximum(n @ sun, 0)[..., None] * [1.9, 1.65, 1.35] + np.maximum(n @ sky, 0)[..., None] * [0.28, 0.34, 0.45]
+    light = np.maximum(n @ sun, 0)[..., None] * [1.25, 1.10, 0.90] + np.maximum(n @ sky, 0)[..., None] * [0.28, 0.34, 0.45]
     out = clamp(to_srgb(to_linear(m['colour']) * light))
     return np.tile(out, (1, 2, 1))
-
-
-def weathered(colour):
-    """Pulls colours towards grey a little, for the game's sober, lived-in look."""
-    lab = oklab(colour)
-    lab[..., 1:] *= 0.84
-    return clamp(un_oklab(lab))
 
 
 def bake(name, out, preview):
     start = time.time()
     m = materials.SURFACES[name]()
-    m['colour'] = weathered(m['colour'])
     n = normals(m['height'], m['depth'], m['metres'])
     # Never darker or brighter than real matte surfaces, so any lighting works.
     colour = to_srgb(np.clip(to_linear(m['colour']), 0.008, 0.80))

@@ -274,7 +274,7 @@ const GROUND_COLOR = /* glsl */ `
   float dash = step(0.35, fract(atan(p.y, p.x) * 9.0 / 3.14159));
   land = mix(land, holder, stroke(away - 7.0, 0.09 + 0.09 * holding) * max(dash, holding));
   float reach = length(p - zone.xy) - zone.z;
-  land = mix(land, gold, zone.w * (stroke(reach, 0.08) + 0.12 * step(reach, 0.0)) * step(rim, -1.0));
+  land = mix(land, gold, zone.w * (stroke(reach, 0.08) + 0.07 * step(reach, 0.0)) * step(rim, -1.0));
   diffuseColor.rgb = land;`;
 
 const PLANT_FUNCTIONS = /* glsl */ `#include <common>

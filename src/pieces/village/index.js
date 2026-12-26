@@ -1,4 +1,5 @@
 import { Color, Vector3 } from 'three';
+import { cloudShadeAt } from './valley/shading.js';
 import { create as createValley } from './valley/village.js';
 
 const DEEPEST_WADE = 0.55;
@@ -16,8 +17,11 @@ export async function create({ renderer, assets, quality, onProgress }) {
 
   return {
     object: valley.object,
+    title: { title: 'Rowanstead', text: 'The village under the old rowan' },
     heightAt,
     collide: valley.collide,
+    /** Houses and trunks as plain shapes, so that the camera can keep out of them. */
+    solids: valley.solids,
     walkable: (x, z) => heightAt(x, z) > waterLevel - DEEPEST_WADE,
     // On the path at the top of the rise, instead of among the barley beside it.
     spawn: { position: new Vector3(10, heightAt(10, 101), 101), heading: Math.PI + 0.1 },
@@ -25,6 +29,14 @@ export async function create({ renderer, assets, quality, onProgress }) {
     anchors: { ...valley.anchors, meet: { position: new Vector3(4, heightAt(4, 92), 92), heading: 0.76 } },
     /** The valley draws its own sky and haze, and takes its shadows from a map made at the start. */
     drawsSky: true,
+    /** That map, so that trees and houses shade the characters too. */
+    fixedSunMap: {
+      texture: valley.uniforms.uShadow.value,
+      matrix: valley.uniforms.uShadowM.value,
+      size: valley.uniforms.uShadow.value.image.width,
+    },
+    /** How much sun the drifting clouds let through at a place, 0 to 1. */
+    cloudShadeAt: (x, z) => cloudShadeAt(x, heightAt(x, z), z),
     /** It also keeps its own ground, plants and water: they are part of the look that was chosen. */
     keepsScenery: true,
     // Its shaders multiply colour by light directly, while three divides by pi.
@@ -50,10 +62,6 @@ export async function create({ renderer, assets, quality, onProgress }) {
     },
     /** How much of the grass to draw, 0 to 1. */
     setDetail: valley.setGrassDensity,
-    setMovingShadow(depthTexture, matrix) {
-      valley.uniforms.uCast.value = depthTexture;
-      valley.uniforms.uCastM.value = matrix;
-    },
     update(dt, t, { camera, walkers }) {
       // Wheat bends away from everyone who walks through it, and from the camera.
       valley.setParting([...walkers, { x: camera.position.x, z: camera.position.z, radius: CAMERA_CLEARING }]);

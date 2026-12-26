@@ -1,5 +1,8 @@
 # Working on the game
 
+**Read [elijah's own messages](../original/messages.md) first.** They are the human source of what this
+game should be, and they rank above this guide and every other document written by an AI.
+
 An original dragon-raising game for desktop browsers, for players of 13 and up. How it looks is
 its main selling point. Read [CONVENTIONS.md](CONVENTIONS.md) for scale, colour, light and budgets.
 Read [STYLE.md](STYLE.md) before you make or change anything that players see.
@@ -24,10 +27,14 @@ because they are part of that look. Other teams' systems come in where they pass
     npm run dev                       # play it locally
     npm test                          # rules and movement
     npm run smoke                     # plays the opening in a real browser with stand-ins
+    npm run battle                    # a lesson and a ranked match of clan battles
+    npm run interface                 # pictures of the interface over the village
+    npm run film                      # pictures of the opening, from title to village
     npm run arrival                   # the first view beside the approved picture
     npm run look                      # pictures of the finished pieces in tests/output/ (slow)
+    node tools/camera/views.mjs       # the views along a new player's path, after a build
 
-Useful addresses: `?skip` (straight to the village), `?debug` (frame rate, draw calls),
+Useful addresses: `?skip` (straight to the village), `?battle` (straight to clan battles), `?debug` (frame rate, draw calls),
 `?standin=village,hero` or `?standin=all` (simple stand-ins), `?craft=light,world` (only those teams'
 work), `?manual` (the clock stops; `game.step(0.1)` in the console moves it).
 
@@ -39,6 +46,7 @@ work), `?manual` (the clock stops; `game.step(0.1)` in the console moves it).
 | `src/craft/<team>/` | one folder for each craft team | that team only |
 | `src/stages/` | one file for each place or mode the player can be in | the game thread |
 | `src/play/` | movement and behaviour shared by stages | the game thread |
+| `src/battle/` | clan battles: `rules/` are plain data and functions, `view/` draws them. See [BATTLE.md](BATTLE.md) | the battle thread |
 | `src/render/` | drawing, bloom, quality levels, automatic resolution | Optimization |
 | `src/services/` | saves now; accounts, matches and purchases later | the game thread |
 | `src/core/` | start-up, loading, input, sound, the shared environment | the game thread |
@@ -73,6 +81,20 @@ pictures and the `?debug` numbers in the description when the look or speed chan
 **Merging.** Pull requests that the project's own threads open are merged without a review, once the
 build passes and the author has looked at the pictures. Each merge to `main` publishes the site, so
 `main` must always be playable. Pull requests from outside need elijah's approval.
+
+## Ready for another platform
+
+After the proof of concept, the game may be rebuilt on another platform. New work follows these
+three rules, so that the rules and models can move with it. Existing code changes when it is next
+worked on, not before.
+
+- Game rules and numbers are plain data and plain functions. They don't import three.js or touch the
+  page, and `npm test` can run them alone. Drawing code reads their results.
+- Every new model has a full version and a light version, with the same size, origin and part names.
+- Gameplay never depends on something only a browser can do, such as a shader or a page element.
+  Effects may show what happened, but never decide it.
+
+This never makes the browser game plainer. Visual quality stays the first rule.
 
 ## Built for the whole game
 

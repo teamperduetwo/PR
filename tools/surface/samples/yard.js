@@ -3,11 +3,11 @@ import { egg, ground, hewn, limb, sheet, turned, wobble } from './shapes.js';
 
 /** Colours for hide: any dragon is a handful of values on one shared painting. */
 export const BREEDS = {
-  Peat: { color: '#4b4038', belly: '#a3917a', mark: '#241f1d', pattern: 'bands', size: 0.42 },
-  Tarn: { color: '#565c5b', belly: '#aaa593', mark: '#23292e', pattern: 'dapple', size: 0.34 },
-  Lichen: { color: '#5f6247', belly: '#b3a686', mark: '#2f3226', pattern: 'saddle', size: 0.4 },
-  Rust: { color: '#6e4030', belly: '#b59678', mark: '#2c1e1b', pattern: 'bands', size: 0.3, seed: 3 },
-  Bone: { color: '#a59a86', belly: '#c9bea8', mark: '#4c443d', pattern: 'dapple', size: 0.26, seed: 5 },
+  Peat: { color: '#86674c', belly: '#d2b88f', mark: '#4a372b', pattern: 'bands', size: 0.42 },
+  Tarn: { color: '#6a8483', belly: '#cfc6a4', mark: '#304a55', pattern: 'dapple', size: 0.34 },
+  Lichen: { color: '#82904f', belly: '#d8c890', mark: '#4b5a30', pattern: 'saddle', size: 0.4 },
+  Rust: { color: '#ab5c3d', belly: '#e0b684', mark: '#5e2f24', pattern: 'bands', size: 0.3, seed: 3 },
+  Bone: { color: '#d0bf9c', belly: '#ecdfc0', mark: '#86705a', pattern: 'dapple', size: 0.26, seed: 5 },
 };
 
 export const hideOptions = (name) => {
@@ -54,8 +54,8 @@ function hut(add, m) {
   const post = m('timber-beam', { grain: 'y', damp });
   const beam = m('timber-beam', { grain: 'x' });
   const x0 = -3.9, x1 = -0.55, z = -1.15;
-  add(hewn(3.55, 0.72, 0.56, { edge: 0.09, rough: 0.03 }), m('stone-wall', { moss: 0.26, scale: 0.72, damp }), [(x0 + x1) / 2, 0.30, z]);
-  add(hewn(0.56, 0.72, 2.3, { edge: 0.09, rough: 0.03, seed: 4 }), m('stone-wall', { moss: 0.26, scale: 0.72, damp }), [x1 - 0.1, 0.30, z - 1.3]);
+  add(hewn(3.55, 0.72, 0.56, { edge: 0.09, rough: 0.03 }), m('stone-wall', { moss: 0.12, scale: 0.9, damp }), [(x0 + x1) / 2, 0.30, z]);
+  add(hewn(0.56, 0.72, 2.3, { edge: 0.09, rough: 0.03, seed: 4 }), m('stone-wall', { moss: 0.12, scale: 0.9, damp }), [x1 - 0.1, 0.30, z - 1.3]);
   add(hewn(3.2, 1.8, 0.24, { rough: 0.02 }), m('daub', { scale: 1.4, damp: { ground: 0.6, reach: 0.4 } }), [(x0 + x1) / 2, 1.50, z]);
   add(hewn(0.24, 1.8, 2.4, { rough: 0.02, seed: 2 }), m('daub', { scale: 1.4, damp: { ground: 0.6, reach: 0.4 } }), [x1 - 0.12, 1.50, z - 1.3]);
   for (const [x, zz, s] of [[x0 + 0.1, z, 1], [x1 - 0.1, z, 2], [x1 - 0.1, z - 2.4, 3], [-2.62, z + 0.03, 5], [-1.62, z + 0.03, 6]]) {
@@ -75,7 +75,7 @@ function hut(add, m) {
 
   // Carved board above the door, mapped along its length.
   add(sheet(60, 6, (u, v) => [(u - 0.5) * 2.96, (v - 0.5) * 0.42 + 0.006 * wobble(u * 9, v, 0), 0.02 * Math.sin(Math.PI * v) ** 0.4]),
-    m('carved-band', { mapping: 'uv', repeat: [7, 1] }), [-2.12, 2.20, z + 0.20]);
+    m('carved-band', { mapping: 'uv', repeat: [3, 1] }), [-2.12, 2.20, z + 0.20]);
 
   // Thatch: a thick, slightly sagging roof with a rolled edge.
   const depth = 2.35, width = 4.7;
@@ -85,7 +85,7 @@ function hut(add, m) {
     const sag = 0.05 * wobble(x * 1.4, 0, s * 4) - 0.10 * Math.sin(Math.PI * Math.min(1, Math.max(0, s)));
     if (s < 0) { const a = (-s / 0.16) * 2.5; return [x, -0.17 + 0.17 * Math.cos(a) + sag, 0.17 * Math.sin(a) + 0.03 * wobble(x * 3, 1, 0)]; }
     return [x, s * depth * 0.80 + sag, -s * depth * 0.72 + 0.03 * wobble(x * 3, 1, 0) * (1 - s)];
-  }), m('thatch', { mapping: 'uv', repeat: [width / 1.2, 2.55 / 1.2], moss: 0.20, side: DoubleSide }), [-2.15, 2.72, z + 0.62]);
+  }), m('thatch', { mapping: 'uv', repeat: [width / 1.2, 2.55 / 1.2], side: DoubleSide }), [-2.15, 2.72, z + 0.62]);
 
   // Shingled lean-to on the right side.
   add(sheet(40, 40, (u, v) => [0.10 - v * 1.32 + 0.0, v * 0.62 + 0.02 * wobble(u * 4, v * 3, 0), (0.5 - u) * 2.5]),
@@ -158,9 +158,9 @@ function props(add, m, yard) {
       for (const [lift, facing] of [[0.007, 0], [-0.007, 1]]) add(sheet(110, 8, (u, v) => { const q = strip(facing ? 1 - u : u, 0.05 + v * 0.11); q[2] += lift - 0.007; return q; }), m('woven-band', { mapping: 'uv', repeat: [width / 0.30, 1] }));
     }
   };
-  cloth(0.09, 0.47, 1.06, 'wool', { color: '#7a4a44' }, 3.2, 1, true);
+  cloth(0.09, 0.47, 1.06, 'wool', { color: '#b4503a' }, 3.2, 1, true);
   cloth(0.53, 0.70, 0.80, 'linen', { color: '#d8cdb6' }, 1.6, 2);
-  cloth(0.74, 0.93, 0.92, 'wool', { color: '#56646a' }, 1.7, 4, true);
+  cloth(0.74, 0.93, 0.92, 'wool', { color: '#3f8a86' }, 1.7, 4, true);
 
   // Bench: half log with a sheepskin, a leather bag and a bronze bowl.
   const bench = new Group();

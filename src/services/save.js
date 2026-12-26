@@ -1,9 +1,12 @@
 const KEY = 'game.save';
 const VERSION = 1;
 
+/** The computer's own accessibility setting decides until the player does. */
+const prefersCalm = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
 const fresh = () => ({
   version: VERSION,
-  settings: { quality: 'medium', music: 0.7, effects: 0.8 },
+  settings: { quality: 'medium', music: 0.7, effects: 0.8, reducedMotion: prefersCalm() },
   goals: [],
   dragons: [],
   ranked: { points: 0, matches: 0, best: 0 }, // practice only: real ranks need a server

@@ -8,7 +8,7 @@ export async function create({ root }) {
   const title = element('div', 'title');
   const start = element('button', '', 'Play');
   title.append(start);
-  const skip = element('div', 'skip card', 'Space: skip');
+  const skip = element('div', 'skip card', 'Hold Space to skip');
   const goal = element('div', 'goal card');
   const keys = element('div', 'keys card', 'WASD to move, drag to look, scroll to zoom, Shift to walk, Space to jump, Esc for menu');
   const prompt = element('div', 'prompt card');
@@ -44,13 +44,19 @@ export async function create({ root }) {
       title.hidden = false;
       start.focus();
       return new Promise((resolve) => {
-        start.addEventListener('click', () => { title.hidden = true; resolve(); }, { once: true });
+        start.addEventListener('click', () => { title.hidden = true; resolve('film'); }, { once: true });
       });
     },
-    showSkip(visible) { skip.hidden = !visible; },
+    /** `held` is how far the skip key is held down, 0 to 1, or null when there is nothing to skip. */
+    showSkip(held) { skip.hidden = held === null; },
     showHud(visible) { goal.hidden = !visible || !goal.textContent; },
     showControls(visible) { keys.hidden = !visible; },
-    setGoal(text) { setText(goal, text); },
+    setGoal(value) { setText(goal, value.title); },
+    setOpening() {},
+    closeTitle() {},
+    setCompass() {},
+    setCompanion() {},
+    announce() {},
     /** { key, text, x, y, onPress }, with x and y in pixels on the screen, or null for none. */
     setPrompt(value) {
       setText(prompt, value && `${value.key}: ${value.text}`);
@@ -70,12 +76,14 @@ export async function create({ root }) {
       const quality = element('select');
       for (const value of ['low', 'medium', 'high']) quality.add(new Option(value, value));
       quality.value = settings.quality;
+      const calm = Object.assign(element('input'), { type: 'checkbox', checked: settings.reducedMotion });
       const close = element('button', '', 'Back to the game');
       close.onclick = onClose;
       menu.replaceChildren(
         volume('Music', 'music', settings.music),
         volume('Effects', 'effects', settings.effects),
         field('Graphics', quality, 'quality', (select) => select.value),
+        field('Less camera motion', calm, 'reducedMotion', (box) => box.checked),
         close,
       );
       close.focus();

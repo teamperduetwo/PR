@@ -24,7 +24,7 @@ export function afterMatch(points, place, { computerMade = true } = {}) {
   const { rank } = rankOf(points);
   let change = POINTS[place - 1] ?? 0;
   if (rank < SAFE_RANKS) change = Math.max(0, change);
-  else if (computerMade) change = Math.trunc(change / 2);
+  else if (computerMade) change = change > 0 ? Math.floor(change / 2) : Math.ceil(change / 2);
   const next = Math.max(rank * RANK_SIZE, points + change);
   return { points: next, change: next - points };
 }

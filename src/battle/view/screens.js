@@ -76,7 +76,7 @@ export class Screens {
         ${lessonDone ? '' : '<button class="do main wide" data-do="lesson">Learn with four clans</button>'}
         <button class="do ${lessonDone ? 'main' : ''} wide" data-do="ranked" ${problem ? 'disabled' : ''}>Ranked match, six clans</button>
         <button class="do wide" data-do="practice" ${problem ? 'disabled' : ''}>Practice with ${{ 4: 'four', 6: 'six', 8: 'eight' }[clans]} clans</button>
-        <div class="choice" aria-label="Clans in practice">${[4, 6, 8].map((n) => `<button data-do="clans" data-id="${n}" class="${n === clans ? 'on' : ''}">${n} clans</button>`).join('')}</div>
+        <div class="either" aria-label="Clans in practice">${[4, 6, 8].map((n) => `<button data-do="clans" data-id="${n}" class="${n === clans ? 'on' : ''}">${n} clans</button>`).join('')}</div>
         ${lessonDone ? '<button class="do wide" data-do="lesson">Take the lesson again</button>' : ''}
         <button class="do wide" data-do="leave">Back to the village</button>
       </div>

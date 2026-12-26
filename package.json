@@ -9,10 +9,15 @@
     "preview": "vite preview",
     "test": "node --test \"tests/unit/*.test.js\"",
     "smoke": "vite build && node tests/smoke.mjs",
+    "battle": "vite build && node tests/battle.mjs",
     "arrival": "vite build && node tests/arrival.mjs",
+    "film": "vite build && node tests/film.mjs",
+    "interface": "vite build && node tests/interface.mjs",
     "look": "vite build && node tests/look.mjs"
   },
   "dependencies": {
+    "@fontsource/alegreya-sans": "^6.0.0",
+    "@fontsource/forum": "^6.0.0",
     "three": "0.180.0"
   },
   "devDependencies": {

@@ -401,6 +401,7 @@ export class Fight {
     if (target.clan.level.meadow === 4 && this.inTallWheat(target)) amount *= 0.75;
     if (target.tauntGuard > 0) amount *= 0.65;
     if ((target.clan === this.holder || target.order === 'guard') && length(target.x, target.z) < this.rules.sleeperRadius) amount *= 1 - this.rules.holdShelter;
+    if (target.order === 'flank') amount *= 1.08;
     if (clan?.level?.frost === 4 && target.chill > 0) amount *= 1.06;
     const blocked = Math.min(target.shield, amount);
     target.shield -= blocked;
@@ -848,9 +849,9 @@ export class Fight {
       const angle = this.land.campAngle(clan.seat) + dragon.side * (TAU / this.land.clans) * 0.6;
       const at = this.open * 0.66;
       const post = { x: sin(angle) * at, z: cos(angle) * at };
-      if (length(post.x - dragon.x, post.z - dragon.z) < 3 || this.time > 10) {
+      if (length(post.x - dragon.x, post.z - dragon.z) < 3 || this.time > 6) {
         dragon.arrived = true;
-        dragon.ambush = 4;
+        dragon.ambush = 3;
         this.#chooseTarget(dragon);
         return dragon.target;
       }

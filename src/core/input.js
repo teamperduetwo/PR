@@ -15,7 +15,7 @@ export class Input {
     this.enabled = false;
 
     addEventListener('keydown', (event) => {
-      if (event.target instanceof HTMLInputElement) return;
+      if (event.target instanceof HTMLInputElement && event.code !== 'Escape') return;
       if (event.code === 'Space' || event.code.startsWith('Arrow')) {
         if (this.enabled) event.preventDefault();
       }

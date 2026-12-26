@@ -28,7 +28,7 @@ const SHOT_COLOR = { ember: INK.fire[1], frost: '#d5e8ec', storm: INK.bolt, ston
 
 /** The village's hazy golden afternoon, seen from the valley floor. */
 const AFTERNOON = {
-  sunDirection: new Vector3(-0.62, 0.56, 0.5).normalize(), sunColor: new Color('#ffe3b0'), sunIntensity: 3.0,
+  sunDirection: new Vector3(-0.62, 0.56, 0.5).normalize(), sunColor: new Color('#ffe3b0'), sunIntensity: 2.6,
   skyColor: new Color('#cfe0ea'), groundColor: new Color('#a89a5c'), ambientIntensity: 1.7,
   fogColor: new Color('#dcdcc4'), fogDensity: 0.0042,
 };

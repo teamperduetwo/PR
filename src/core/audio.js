@@ -9,6 +9,10 @@ export class Audio {
   unlock() {
     if (!this.context) {
       this.context = new AudioContext();
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) this.context.suspend();
+        else this.context.resume();
+      });
       this.music = this.#bus(this.levels.music);
       this.effects = this.#bus(this.levels.effects);
     }
