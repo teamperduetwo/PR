@@ -43,4 +43,8 @@ Pale ones (`"tint": true` in `surfaces.json`) are meant to be dyed with `color`.
     npx vite tools/surface/samples
 
 The last command opens the sample page: a farmyard corner that uses the surfaces at real size, and a
-close look at each. Keep colours muted and weathered; saturated ones are for small accents.
+close look at each. Follow [docs/STYLE.md](../../../docs/STYLE.md): one body colour, a darker low side,
+pale worn edges and a few long soft marks. No grain.
+
+The starting village doesn't use these. It carries its own modelled detail and vertex colours, and it
+looks better without them.

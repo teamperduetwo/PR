@@ -16,7 +16,7 @@ const GROUPS = {
   'Hero and dragons': ['skin', 'hair', 'horn', 'hide', 'membrane'],
 };
 const DYES = {
-  cloth: ['#ffffff', '#7a4a44', '#56646a', '#a07d42', '#5d6442', '#5a4552', '#4a3c34'],
+  cloth: ['#ffffff', '#b4503a', '#3f8a86', '#d9a441', '#7d8f42', '#8a5a6a', '#6b4a36'],
   skin: ['#f2c4a4', '#dba27c', '#b87850', '#8a5438', '#5c3626'],
   hair: ['#c79a55', '#8a4a26', '#4a2f22', '#b9b2a4', '#2b2321'],
   horn: ['#ffffff', '#b9a589', '#6d5a50', '#3a3234'],
@@ -41,14 +41,14 @@ controls.minDistance = 0.5;
 controls.maxDistance = 24;
 
 // The Light team's starting values, so surfaces are judged in the game's own light.
-const sun = new DirectionalLight(new Color(1.0, 0.8, 0.55), 3.4);
+const sun = new DirectionalLight(new Color(1.0, 0.86, 0.68), 3.0);
 sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096);
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.02;
 sun.shadow.radius = 4;
 Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 40 });
-scene.add(sun, sun.target, new HemisphereLight(new Color(0.42, 0.6, 0.95), new Color(0.34, 0.27, 0.13), 1.0));
+scene.add(sun, sun.target, new HemisphereLight(new Color(0.62, 0.70, 0.84), new Color(0.40, 0.38, 0.22), 1.5));
 
 const sky = new Mesh(new SphereGeometry(40, 48, 32), new ShaderMaterial({
   side: BackSide, depthWrite: false,
@@ -59,8 +59,8 @@ const sky = new Mesh(new SphereGeometry(40, 48, 32), new ShaderMaterial({
     void main() {
       vec3 way = normalize( vWay );
       float up = way.y, near = max( dot( way, sunDirection ), 0.0 );
-      vec3 c = mix( vec3( 0.80, 0.66, 0.46 ), vec3( 0.25, 0.42, 0.66 ), smoothstep( -0.02, 0.62, up ) );
-      c = mix( c, vec3( 0.30, 0.25, 0.15 ), smoothstep( 0.02, -0.30, up ) );
+      vec3 c = mix( vec3( 0.86, 0.80, 0.64 ), vec3( 0.42, 0.58, 0.72 ), smoothstep( -0.02, 0.62, up ) );
+      c = mix( c, vec3( 0.62, 0.60, 0.44 ), smoothstep( 0.02, -0.30, up ) );
       c += vec3( 1.0, 0.66, 0.34 ) * ( pow( near, 6.0 ) * 0.30 + pow( near, 220.0 ) * 6.0 * glow );
       gl_FragColor = vec4( c, 1.0 );
       #include <tonemapping_fragment>
