@@ -70,9 +70,10 @@ export async function loadWorld(data) {
   t = new THREE.DataTexture(n, N, N); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; G.tN.value = t;
   G.tNoise.value = noise2D(); G.tRel.value = reliefOf(G.tNoise.value); W.vol = noise3D();
 }
+export const SOURCE = new WeakMap(); // the parts a material was made from, so the golden act can rebuild it under the village's light
 export function mat(o) { // ShaderMaterial with the shared light rig
   const { vs, fs, uniforms = {}, ...rest } = o;
-  return new THREE.ShaderMaterial({ uniforms: { ...G, ...uniforms }, vertexShader: '#define VERT\n' + COMMON + vs, fragmentShader: COMMON + fs, ...rest });
+  const m = new THREE.ShaderMaterial({ uniforms: { ...G, ...uniforms }, vertexShader: '#define VERT\n' + COMMON + vs, fragmentShader: COMMON + fs, ...rest }); SOURCE.set(m, o); return m;
 }
 // depth-only twin for the shadow pass
 export function depthOf(m, fs) { const d = m.clone(); d.uniforms = m.uniforms; d.fragmentShader = fs || 'void main(){}'; if (fs) d.fragmentShader = COMMON + fs; d.side = THREE.DoubleSide; d.colorWrite = false; return d; }
@@ -94,7 +95,7 @@ export class Rig {
     this.uComp = { tC: v(), tVol: v(), tD: v(), uNF: { value: new THREE.Vector2(.3, 16000) }, uVR: { value: new THREE.Vector2() } }; this.mComp = post(COMP, this.uComp);
     this.uDown = { t: v(), px: { value: new THREE.Vector2() }, first: { value: 0 } }; this.mDown = post(DOWN, this.uDown);
     this.uUp = { t: v(), px: { value: new THREE.Vector2() } }; this.mUp = post(UP, this.uUp); this.mUp.blending = THREE.AdditiveBlending; this.mUp.transparent = true;
-    this.uFin = { tC: v(), tB: v(), uTime: G.uTime, uFade: { value: 1 }, uFlash: { value: 0 }, uSpeed: { value: 0 }, uAsp: { value: 1 }, uBars: { value: 0 }, uExp: { value: 1 }, uSunP: { value: new THREE.Vector3() }, uVig: { value: 1 }, uSat: { value: 1.16 } }; this.mFin = post(FIN, this.uFin);
+    this.uFin = { tC: v(), tB: v(), uTime: G.uTime, uFade: { value: 1 }, uFlash: { value: 0 }, uSpeed: { value: 0 }, uAsp: { value: 1 }, uBars: { value: 0 }, uExp: { value: 1 }, uSunP: { value: new THREE.Vector3() }, uVig: { value: 1 }, uSat: { value: 1.1 }, uGold: { value: 0 }, uVeil: { value: 0 }, uRaw: { value: 0 }, uTint: { value: new THREE.Vector3(1, 1, 1) } }; this.mFin = post(FIN, this.uFin);
   }
   size(w, h, pr = 1) {
     this.r.setPixelRatio(1); this.w = Math.max(2, Math.round(w * pr)); this.h = Math.max(2, Math.round(h * pr)); this.r.setSize(this.w, this.h, false); this.cam.aspect = w / h; this.uFin.uAsp.value = w / h;
@@ -104,6 +105,11 @@ export class Rig {
     this.a = T(this.w, this.h); this.vol = T(this.w / 2, this.h / 2); this.refl = T(this.w / 2, this.h / 2, { depthBuffer: true }); this.mips = []; for (let i = 1; i < 7; i++) this.mips.push(T(this.w >> i, this.h >> i));
   }
   pass(m, t) { this.quad.material = m; this.r.setRenderTarget(t); this.r.render(this.qs, this.qc); }
+  bloomAndFinish(src0) { // glow, then the picture finish shared by both halves of the film
+    let src = src0; this.mips.forEach((m, i) => { this.uDown.t.value = src.texture; this.uDown.px.value.set(1 / src.width, 1 / src.height); this.uDown.first.value = i ? 0 : 1; this.pass(this.mDown, m); src = m; });
+    for (let i = this.mips.length - 1; i > 0; i--) { const s = this.mips[i]; this.uUp.t.value = s.texture; this.uUp.px.value.set(1 / s.width, 1 / s.height); this.pass(this.mUp, this.mips[i - 1]); }
+    this.uFin.tC.value = src0.texture; this.uFin.tB.value = this.mips[0].texture; this.pass(this.mFin, this.target || null);
+  }
   shadow() {
     G.uShadowOn.value = 0; if (!this.shRadius || G.uDawn.value < .3) return; const c = this.shCam, R = this.shRadius, f = G.uFocus.value;
     c.left = c.bottom = -R; c.right = c.top = R; c.position.copy(f).addScaledVector(G.uSun.value, 450); c.lookAt(f); c.updateProjectionMatrix(); c.updateMatrixWorld();
@@ -114,7 +120,9 @@ export class Rig {
     G.tShadow.value = this.sh.depthTexture; G.uShadowOn.value = 1;
   }
   render() {
-    const { r, cam } = this; r.info.autoReset = false; r.info.reset(); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); this.shadow();
+    const { r, cam } = this; r.info.autoReset = false; r.info.reset(); cam.far = this.act ? 4200 : 16000; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); this.uFin.uGold.value = this.act ? 1 : 0;
+    if (this.act) { this.act.prepare(this); r.setRenderTarget(this.main); r.clear(); r.render(this.act.scene, cam); this.stats = [r.info.render.triangles]; this.bloomAndFinish(this.main); return; }
+    this.shadow();
     this.beforeView?.(cam);
     this.stats = [r.info.render.triangles]; if (this.water) {
       const on = this.reflect && cam.position.y < 130 && this.water.visible; this.water.material.uniforms.uHasR.value = on ? 1 : 0;
@@ -129,9 +137,7 @@ export class Rig {
     this.stats.push(r.info.render.triangles); r.setRenderTarget(this.main); r.clear(); r.render(this.scene, cam);
     const u = this.uVol; u.tD.value = this.main.depthTexture; u.uIP.value.copy(cam.projectionMatrixInverse); u.uIV.value.copy(cam.matrixWorld); u.uCP.value.setFromMatrixPosition(cam.matrixWorld); u.uSteps.value.set(this.steps.fog, this.steps.cloud); this.pass(this.mVol, this.vol);
     const c = this.uComp; c.tC.value = this.main.texture; c.tVol.value = this.vol.texture; c.tD.value = this.main.depthTexture; c.uNF.value.set(cam.near, cam.far); c.uVR.value.set(this.vol.width, this.vol.height); this.pass(this.mComp, this.a);
-    let src = this.a; this.mips.forEach((m, i) => { this.uDown.t.value = src.texture; this.uDown.px.value.set(1 / src.width, 1 / src.height); this.uDown.first.value = i ? 0 : 1; this.pass(this.mDown, m); src = m; });
-    for (let i = this.mips.length - 1; i > 0; i--) { const s = this.mips[i]; this.uUp.t.value = s.texture; this.uUp.px.value.set(1 / s.width, 1 / s.height); this.pass(this.mUp, this.mips[i - 1]); }
-    this.uFin.tC.value = this.a.texture; this.uFin.tB.value = this.mips[0].texture; this.pass(this.mFin, null);
+    this.bloomAndFinish(this.a);
   }
   dispose() {
     const drop = m => [m].flat().forEach(q => q?.dispose?.());
@@ -206,13 +212,13 @@ vec3 g(vec2 o){vec3 c=min(texture2D(t,vUv+o*px).rgb,vec3(24.)); if(first>.5){flo
 void main(){ gl_FragColor=vec4(g(vec2(0.))*.25+(g(vec2(1.,1.))+g(vec2(-1.,1.))+g(vec2(1.,-1.))+g(vec2(-1.,-1.)))*.125+(g(vec2(2.,0.))+g(vec2(-2.,0.))+g(vec2(0.,2.))+g(vec2(0.,-2.)))*.0625,1.); }`;
 const UP = `precision highp float; varying vec2 vUv; uniform sampler2D t; uniform vec2 px;
 void main(){ vec3 c=texture2D(t,vUv).rgb*.25; c+=(texture2D(t,vUv+px*vec2(1.,0.)).rgb+texture2D(t,vUv-px*vec2(1.,0.)).rgb+texture2D(t,vUv+px*vec2(0.,1.)).rgb+texture2D(t,vUv-px*vec2(0.,1.)).rgb)*.125; c+=(texture2D(t,vUv+px).rgb+texture2D(t,vUv-px).rgb+texture2D(t,vUv+px*vec2(1.,-1.)).rgb+texture2D(t,vUv+px*vec2(-1.,1.)).rgb)*.0625; gl_FragColor=vec4(c*.86,1.); }`;
-const FIN = `precision highp float; varying vec2 vUv; uniform sampler2D tC,tB; uniform float uTime,uFade,uFlash,uSpeed,uAsp,uBars,uExp,uVig,uSat;
-vec3 tone(vec3 x){ x*=.80; vec3 a=x*(x*2.45+.045); vec3 b=x*(x*2.38+.62)+.155; vec3 c=clamp(a/b,0.,1.); float m=max(x.r,max(x.g,x.b))+1e-4; float t=m*(m*2.45+.045)/(m*(m*2.38+.62)+.155); return mix(c,x/m*t,.45); }
+const FIN = `precision highp float; varying vec2 vUv; uniform sampler2D tC,tB; uniform float uTime,uFade,uFlash,uSpeed,uAsp,uBars,uExp,uVig,uSat,uGold,uVeil,uRaw; uniform vec3 uTint;
+vec3 toneV(vec3 x){ x*=.80; return (x*(2.2*x+.10))/(x*(2.05*x+.86)+.17); } // the village's own curve
 void main(){ vec2 u=vUv; vec2 c=u-.5; vec3 col;
   if(uSpeed>.001){ col=vec3(0.); float w=0.; float r=dot(c,c); float jt=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); for(int i=0;i<7;i++){ float k=(float(i)+jt)/7.; col+=texture2D(tC,.5+c*(1.-uSpeed*r*k)).rgb; w+=1.; } col/=w; } else col=texture2D(tC,u).rgb;
-  col+=texture2D(tB,u).rgb*.115; col*=uExp;
-  float l=dot(col,vec3(.25,.65,.1)); col=max(mix(vec3(l),col,uSat),0.);
-  col=mix(col,col*vec3(.90,1.0,1.10),(1.-smoothstep(0.,.35,l))*.55); col=tone(col); col=pow(col,vec3(1./2.2)); col=mix(col,col*col*(3.-2.*col),.42);
-  float v=smoothstep(1.05,.30,length(c*vec2(uAsp/1.78,1.))); col*=mix(1.,.72+.28*v,uVig);
-  col+= (fract(sin(dot(gl_FragCoord.xy+fract(uTime)*91.,vec2(12.9898,78.233)))*43758.5)-.5)*.014;
+  col+=texture2D(tB,u).rgb*mix(.10,.045,uGold); col*=uExp*uTint; col=mix(col,vec3(1.10,.90,.58)*2.1,uVeil);
+  if(uRaw>.5){ gl_FragColor=vec4(max(col,0.)*uFade,1.); return; } // for a game that applies its own finish
+  col=toneV(max(col,0.)); float l=dot(col,vec3(.25,.65,.10)); col=mix(vec3(l),col,uSat); col=mix(col,col*vec3(.93,.99,1.10),(1.-smoothstep(0.,.35,l))*.6);
+  vec2 q=c*vec2(uAsp,1.)*.72; col*=1.-.20*uVig*smoothstep(.25,.95,length(q)); col=pow(clamp(col,0.,1.),vec3(1./2.2));
+  col+= (fract(sin(dot(gl_FragCoord.xy+fract(uTime)*91.,vec2(12.9898,78.233)))*43758.5)-.5)/255.;
   col=mix(col,vec3(1.,.95,.84),uFlash); col*=uFade; float b=uBars*.5*max(0.,1.-uAsp/2.2); col*=smoothstep(b-.0008,b,u.y)*smoothstep(b-.0008,b,1.-u.y); gl_FragColor=vec4(col,1.); }`;
