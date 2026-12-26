@@ -6,7 +6,7 @@ import { rng, noise, lerp, clamp, smooth } from './noise.js';
 import { SUN_DIR, SUN, SKY_TOP } from './palette.js';
 import { buildVillage } from './models.js';
 import { makeSpecies, leafTexture } from './flora.js';
-import { U, noiseTexture, propMat, terrainMat, treeMat, strandMat, grassMat, flowerMat, skyMat, waterMat, material } from './shading.js';
+import { U, noiseTexture, propMat, terrainMat, treeMat, strandMat, grassMat, flowerMat, waterMat, material } from './shading.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // bake: optional { gi, ao } as ArrayBuffers (assets/gi.bin and ao.bin); without it the text copy in bake.js is loaded.
@@ -83,8 +83,7 @@ function layGrass(c) {
   for (let i = 0; i < 90000 && a.length < 4 * 8200 * QK; i++) { const x = (R() * 2 - 1) * 130, z = (R() * 2 - 1) * 125, n = noise(x * 0.075 + 30, z * 0.075), c = noise(x * 0.05 + 90, z * 0.05 + 8); if (n < 0.6 + R() * 0.14) continue; const k = (Math.floor((z + 200) * 2) * CN + Math.floor((x + 200) * 2)) * 4, gh = ctrl[k + 2] / 255 * 1.3; if (gh < 0.13 || ctrl[k + 1] > 150 || H(x, z) < 0) continue; const col = pal[Math.floor(clamp(c * 1.5 - 0.25, 0, 0.999) * 6)]; a.push(x, H(x, z), z, gh * (0.85 + R() * 0.5) + 0.06); b.push(...col, R()); }
   g.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(a), 4)); g.setAttribute('iC', new THREE.InstancedBufferAttribute(new Float32Array(b), 4)); const m = new THREE.Mesh(g, flowerMat()); m.frustumCulled = false; object.add(m); }
 
-// sky, river, smoke, mist, drifting seeds, birds
-{ const s = new THREE.Mesh(new THREE.IcosahedronGeometry(10, 4), skyMat()); s.frustumCulled = false; s.renderOrder = 2; object.add(s); }
+// river, smoke, mist, drifting seeds, birds
 { const g = new THREE.PlaneGeometry(1500, 1500, 1, 1).rotateX(-Math.PI / 2), m = new THREE.Mesh(g, waterMat()); m.position.set(0, WATER, 0); m.updateMatrixWorld(); m.renderOrder = 3; object.add(m); }
 const puffTex = `float puff(vec2 u, float s){ float r=length(u); float n=texture2D(uNoise,u*.16+s).g*.7+texture2D(uNoise,u*.4+s*2.+vec2(0.,uTime*.01)).a*.3; return smoothstep(1.,.15,r+(n-.5)*.9); }`;
 const sprites = (list, vs, fs, order) => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(list), 4)); const m = new THREE.Mesh(g, material({ transparent: true, depthWrite: false, side: THREE.DoubleSide, vs, fs })); m.frustumCulled = false; m.renderOrder = order; object.add(m); return m; };
@@ -119,7 +118,7 @@ function sunMap(size, half, cx, cz, uniT, uniM, only) {
   const old = [U.uShadow.value, U.uShadowFar.value]; U.uShadow.value = U.uShadowFar.value = blank; renderer.setRenderTarget(rt); renderer.clear(); renderer.render(S, c); renderer.setRenderTarget(null); [U.uShadow.value, U.uShadowFar.value] = old;
   U[uniT].value = rt.depthTexture; U[uniM].value = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(pv);
 }
-const blank = tex(new Uint8Array([255, 255, 255, 255]), 1, 1, THREE.RGBAFormat); U.uShadow.value = U.uShadowFar.value = blank; U.uCast.value ??= blank;
+const blank = tex(new Uint8Array([255, 255, 255, 255]), 1, 1, THREE.RGBAFormat); U.uShadow.value = U.uShadowFar.value = blank;
 sunMap(4096, 128, -4, -2, 'uShadow', 'uShadowM'); sunMap(2048, 330, 0, -40, 'uShadowFar', 'uShadowFarM', true);
 
 

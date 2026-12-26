@@ -1,22 +1,29 @@
-import { Color, FogExp2 } from 'three';
-import { QUALITY } from '../../render/quality.js';
-import { MovingShadow } from './movingShadow.js';
-import { SunRig } from './sun.js';
+// Imported first: it upgrades three's shader code before any material is compiled.
+import './atmosphere.js';
+import { WorldLight } from './light.js';
+
+export { moods } from './moods.js';
+
+let current = null;
 
 /** Light team: lighting, shadows, atmosphere. Owns every light, the sky and the fog of a stage. */
-export async function apply({ renderer, scene, env, quality, focus, pieces }) {
-  const { world, hero, dragon } = pieces;
-  if (!world?.drawsSky) scene.background = new Color().copy(env.fogColor);
-  scene.fog = new FogExp2(env.fogColor, env.fogDensity);
-  const sun = new SunRig(scene, env, { shadowSize: QUALITY[quality].shadowSize });
-  const moving = world?.setMovingShadow
-    ? new MovingShadow({ renderer, scene, env, world, movers: [hero.object, dragon.object] })
-    : null;
-
-  const update = () => {
-    sun.update(focus);
-    moving?.update(focus);
+export async function apply(stage) {
+  const light = new WorldLight(stage);
+  current = light;
+  await light.prepare();
+  const shafts = stage.pieces?.world?.anchors?.shafts;
+  if (shafts) light.setShafts(shafts);
+  return {
+    light,
+    update: (dt, t) => light.update(dt, t),
+    dispose() {
+      light.dispose();
+      if (current === light) current = null;
+    },
   };
-  update();
-  return { update, dispose: () => moving?.dispose() };
+}
+
+/** Changes the mood of the scene being played: golden, morning, day or dusk. */
+export function setMood(name, seconds = 4) {
+  current?.setMood(name, seconds);
 }
