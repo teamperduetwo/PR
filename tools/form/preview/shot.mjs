@@ -1,0 +1,4 @@
+import { createRequire } from 'node:module'; import fs from 'node:fs'; import { createServer } from 'vite'; const { chromium } = createRequire('/')('playwright');
+const srv = await createServer({ root: process.cwd(), logLevel: 'error', server: { port: 5199 } }); await srv.listen(); const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); const p = await b.newPage(); p.on('pageerror', e => console.log('ERR', e.message)); p.on('console', m => m.type() === 'error' && console.log(m.text()));
+await p.goto('http://localhost:5199/preview/shot.html'); await p.waitForFunction('window.ready'); const jobs = JSON.parse(process.argv[2]); fs.mkdirSync('shots', { recursive: true });
+for (const [n, j] of Object.entries(jobs)) { const u = await p.evaluate(j => shot(j), j); fs.writeFileSync(`shots/${n}.jpg`, Buffer.from(u.split(',')[1], 'base64')); } await b.close(); await srv.close(); process.exit(0);

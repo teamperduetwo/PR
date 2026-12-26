@@ -1,0 +1,2 @@
+import s from 'sharp'; const [, , out, cols, ...f] = process.argv; const m = await Promise.all(f.map(x => s(`shots/${x}.jpg`).metadata())); const w = m[0].width, h = m[0].height, c = +cols;
+await s({ create: { width: w * c, height: h * Math.ceil(f.length / c), channels: 3, background: '#000' } }).composite(f.map((x, i) => ({ input: `shots/${x}.jpg`, left: (i % c) * w, top: Math.floor(i / c) * h }))).jpeg({ quality: 90 }).toFile(`shots/${out}.jpg`);

@@ -1,0 +1,21 @@
+import { rng, limb, toLocal, smin, join, carve, place, lerp, swell, clamp, ellipsoid, wobble, smooth, noise } from '../sdf.js';
+import { hex, mix } from '../materials.js';
+// Dragon feeding trough: one hollowed log with a low belly, lobed carrying lugs, resting on two cradles.
+const { cos, hypot, abs, max, min } = Math, L = 0.78, y0 = 0.37;
+// carrying lugs: flat rounded tongues with a hand hole, like the pail's ears
+const lug = (s, tilt) => { const d = place([s * (L + 0.02), y0 + 0.075, 0], [0, 0, s * tilt]), q = [0, 0, 0]; return (x, y, z) => { toLocal(d, x, y, z, q); const X = q[0] * s, Z = q[2], U = hypot(max(X - 0.075, 0), Z) - 0.108 * (1 + 0.25 * smooth(0.08, -0.12, X)), V = abs(q[1]) - 0.036, a = max(U + 0.022, 0), b = max(V + 0.022, 0), hole = hypot(X - 0.105, max(abs(Z) - 0.034, 0)) - 0.026; const body = hypot(a, b) + min(max(U, V) + 0.022, 0) - 0.022; return max(max(body, -X - 0.2), -smin(hole, 9, 0.01)) * 0.9; }; };
+const hull = (x, y, z) => { const u = clamp(x / (L + 0.05), -1, 1), r = 0.262 * Math.sqrt(max(0.05, 1 - 0.62 * u ** 4 - 0.1 * u * u)), Y = y - y0 - 0.06 * u ** 4, q = hypot(Y * 1.02, z) - r, X = abs(x) - L - 0.03; const a = max(q + 0.05, 0), b = max(X + 0.05, 0); return (hypot(a, b) + min(max(q, X) + 0.05, 0) - 0.05) * 0.85; };
+const bowl = (x, y, z) => { const u = clamp(x / 0.66, -1, 1), r = 0.196 * Math.sqrt(max(0.02, 1 - 0.5 * u ** 4)), Y = y - y0 - 0.06; const q = hypot(Y * 0.85, z) - r, X = abs(x) - 0.66, a = max(q + 0.06, 0), b = max(X + 0.06, 0); return hypot(a, b) + min(max(q, X) + 0.06, 0) - 0.06; };
+const top = (x, y, z) => y0 + 0.125 + 0.05 * (x / L) ** 4 + 0.008 * noise(x * 5, 0, z * 3) - y; // the rim dips in the middle
+const open = (x, y, z) => max(top(x, y, z), abs(x) - 0.665, abs(z) - 0.4) ;
+const body = wobble(carve(0.022, join(0.05, hull, lug(1, 7), lug(-1, 5)), (x, y, z) => min(bowl(x, y, z), 9), (x, y, z) => hypot(max(abs(x) - 0.62, 0), max(y0 + 0.13 + 0.03 * (x / L) ** 2 - y, 0), max(abs(z) - 0.4, 0)) + (abs(x) < 0.62 && y > y0 + 0.13 + 0.03 * (x / L) ** 2 ? -min(0.62 - abs(x), y - y0 - 0.13 - 0.03 * (x / L) ** 2) : 0)), 0.004, 0.16, 3);
+const cradle = (x, r) => ({ mat: 'weathered', at: place([x, 0.085, 0], [90, r, 0]), box: [[-0.12, 0.12], [-0.36, 0.36], [-0.13, 0.13]], voxel: 0.012,
+  sdf: carve(0.02, (x, y, z) => { const Y = abs(y) - 0.34, q = hypot(x, z) - 0.1 * swell(0.86, 1, clamp(y / 0.34, -1, 1), 0.1); const a = max(q + 0.02, 0), b = max(Y + 0.02, 0); return (hypot(a, b) + min(max(q, Y) + 0.02, 0) - 0.02) * 0.95; }) });
+const R = rng(8), root = (p, rot, s, k) => ({ at: place(p, rot), box: [[-s * 1.1, s * 1.1], [-s * 1.5, s * 1.75], [-s * 1.1, s * 1.1]], voxel: s * 0.17, error: 0.002, endGrain: false, wet: false, texel: 0.9,
+  mat: { rough: 0.55, metal: 0, depth: (G, e, sd) => -0.0012 * smooth(0.86, 1, 1 - abs(noise(G[1] * 60, sd, 0.5))) , paint: (G, e, sd) => mix(mix(hex('#f3e3c2'), hex(k ? '#c4557a' : '#d9762f'), smooth(-0.35, 0.45, G[1] / s + 0.25 * noise(G[0] * 30, sd, G[2] * 30))), hex('#7d8f3c'), smooth(1.0, 1.15, G[1] / s)) },
+  sdf: join(s * 0.35, (x, y, z) => { const Y = clamp(y / s, -1.4, 1); const r = s * (Y > 0 ? Math.sqrt(max(0.0, 1 - Y * Y * 0.92)) : Math.sqrt(max(0, 1 - (Y / 1.4) ** 2)) * (1 + 0.25 * Y)); return max(hypot(x, y / 1.0, z) - s, 0) * 0.0 + (hypot(x, z) - r) * 0.62 + max(abs(y) - s * 1.4, 0) * 0.4; }, limb([[0, s * 0.8, 0], [s * 0.1, s * 1.3, 0], [s * 0.3, s * 1.6, 0]], s * 0.15)) });
+const roots = []; for (let i = 0; i < 15; i++) { const u = -0.5 + (i / 14) * 1.0, s = R.range(0.052, 0.07); roots.push(root([u, y0 + 0.055 + R.range(0, 0.05) + 0.05 * cos(u * 3), (i % 3 - 1) * 0.085 + R.range(-0.015, 0.015)], [R.range(35, 130), R.range(0, 360), R.range(-20, 20)], s, i % 3 !== 1)); }
+const bed = { mat: 'straw', at: place([0, y0 - 0.02, 0], [0, 0, 0]), sdf: wobble(ellipsoid(0.68, 0.085, 0.19), 0.01, 0.05), box: [[-0.68, 0.68], [-0.1, 0.1], [-0.2, 0.2]], voxel: 0.014, error: 0.004, texel: 0.6, wet: false, endGrain: false };
+export default { texture: 1024, voxel: 0.0125, error: 0.0028, collide: { box: [2.1, 0.6] }, parts: [
+  { mat: 'oak', sdf: body, box: [[-1.05, 1.05], [0.08, 0.62], [-0.3, 0.3]], edge: 0.018, grain: (x, y, z, G) => { G[0] = y; G[1] = x; G[2] = z; G[3] = 1; G[4] = 0; G[5] = 0; } },
+  cradle(-0.46, 5), cradle(0.48, -4), bed, ...roots] };
