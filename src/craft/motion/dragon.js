@@ -19,8 +19,8 @@ const GAITS = {
 const WALK = 1.6;
 const RUN = 4.6;
 
-/** Eyelids close about this axis; from the Marigale's sculpt. */
-const LID = new Vector3(0, 1, 0).cross(new Vector3(0.5, 0.03, 0.86)).normalize();
+/** Eyelids close about this axis; from the eye in the Harrowhorn's sculpt. */
+const LID = new Vector3(0, 1, 0).cross(new Vector3(0.8, 0.1, 0.6)).normalize().applyAxisAngle(X, 0.2);
 const LID_OPEN = 0.1;
 const LID_SHUT = 2.5;
 
@@ -57,10 +57,14 @@ export class DragonMotion {
     this.hips = find('Hips');
     this.spine = find('Spine');
     this.chest = find('Chest');
-    this.neck = ['Neck', 'Neck2', 'Neck3', 'Head'].map(find);
+    this.neck = ['Neck', 'Neck2', 'Neck3', 'Neck4', 'Neck5', 'Head'].map(find).filter((bone) => bone >= 0);
+    // A long neck bends most at its root and at the head, and only a little in between.
+    this.neckReach = this.neck.map((_, i) => (i === this.neck.length - 1 ? -0.95 : Math.max(0, 1 - i / 2.2)));
+    const total = this.neckReach.slice(0, -1).reduce((sum, part) => sum + part, 0);
+    this.neckReach = this.neckReach.map((part) => (part > 0 ? (part * 0.95) / total : part));
     this.head = find('Head');
     this.jaw = find('Jaw');
-    this.tail = Array.from({ length: 7 }, (_, i) => i + 1).map((i) => find(`Tail${i}`)).filter((bone) => bone >= 0);
+    this.tail = Array.from({ length: 12 }, (_, i) => i + 1).map((i) => find(`Tail${i}`)).filter((bone) => bone >= 0);
     this.face = ['L', 'R'].map((letter, i) => ({
       eye: find(`Eye${letter}`), lid: find(`Lid${letter}`),
       axis: i ? new Vector3(LID.x, -LID.y, -LID.z) : LID,
@@ -72,9 +76,9 @@ export class DragonMotion {
       const base = fore ? 'Fore' : 'Hind';
       const leg = {
         fore, sign: letter === 'L' ? 1 : -1,
-        top: find(name), middle: find(`${base}B${letter}`),
+        blade: fore ? find(`Scap${letter}`) : -1, top: find(name), middle: find(`${base}B${letter}`),
         hock: fore ? -1 : find(`HindC${letter}`), paw: find(`${base}Paw${letter}`), toe: find(`${base}Toe${letter}`),
-        pose: new Vector3(), ankle: new Vector3(), sole: new Quaternion(), lean: new Quaternion(), pitch: 0,
+        slide: 0, pose: new Vector3(), ankle: new Vector3(), sole: new Quaternion(), lean: new Quaternion(), pitch: 0,
       };
       leg.home = rig.rest[leg.paw].clone();
       leg.ball = rig.rest[leg.toe].clone().sub(leg.home).setY(-leg.home.y);
@@ -94,7 +98,7 @@ export class DragonMotion {
     };
     this.strands = new Strands(rig, [this.tail], {
       stiffness: (k) => 260 - 150 * k, air: (k) => 0.3 + 0.5 * k, weight: 0.12, flutter: 0.05,
-      bend: 0.5, damping: 5, heightAt, thickness: (k) => this.legLength * (0.3 - 0.1 * k), seed,
+      bend: 0.35, damping: 9, heightAt, thickness: (k) => this.legLength * (0.3 - 0.1 * k), seed,
     });
 
     this.gait = { ...GAITS.walk, offsets: [...GAITS.walk.offsets], rate: 1, restless: this.legLength * 0.2, stretch: this.legLength * 0.75 };
@@ -160,7 +164,7 @@ export class DragonMotion {
     this.#tail();
     this.#face(dt);
     rig.solve();
-    this.#legs();
+    this.#legs(dt);
     this.#wing(dt);
     this.strands.update(dt, object.matrixWorld, this.toModel, this.windAt);
     rig.apply();
@@ -262,7 +266,7 @@ export class DragonMotion {
     const bob = gait.bob * (this.running > 0.5 ? Math.cos(beat + 0.5) : Math.cos(2 * beat)) * active;
     // Every forefoot that comes down is felt through the whole body.
     if (this.go > 0.5) {
-      if (fl.landed || fr.landed) this.height.kick(-0.34 * effort * this.legLength);
+      if (fl.landed || fr.landed) this.height.kick(-0.2 * effort * this.legLength);
     }
     const crouch = this.crouch * 0.27 + clamp(squash, -0.1, 0.4) + gait.crouch * effort * ground;
     const drop = bob * size - crouch * this.legLength + this.level.value + heave * 0.11 * size + (show * 0.07 - gather * 0.09) * this.legLength + breath * 0.006 * size * still;
@@ -323,14 +327,15 @@ export class DragonMotion {
     const stepping = Math.cos(2 * this.feet.phase * TAU - 0.7) * effort * ground * (1 - running) * 0.04;
     const lean = Math.sin(time * 2.6) * this.show * 0.12 + drift(time * 0.7, seed + 6) * 0.07 * still;
     const rollBack = -this.roll.value * 0.7;
-    const share = [0.26, 0.24, 0.22, 0.28];
+    const count = this.neck.length;
+    const share = 1 / count;
     this.neck.forEach((bone, i) => {
-      const isHead = i === 3;
+      const isHead = i === count - 1;
       const late = 1.55 * time - i * 0.45;
-      rig.turn(bone, Z, (rollBack + (isHead ? lean * 2.4 : lean * 0.5)) * share[i]);
-      rig.turn(bone, X, (steady + this.gazeTilt.value) * share[i] + reach * [0.5, 0.35, 0.1, -0.95][i] + stepping * (isHead ? -1.4 : 0.6) +
+      rig.turn(bone, Z, (rollBack + (isHead ? lean * 2.4 : lean * 0.5)) * share);
+      rig.turn(bone, X, (steady + this.gazeTilt.value) * share + reach * this.neckReach[i] + stepping * (isHead ? -1.4 : 2.4 * share) +
         0.014 * Math.sin(late) * still);
-      rig.turn(bone, Y, yaw * share[i]);
+      rig.turn(bone, Y, yaw * share);
     });
     this.interest = interest;
     const pant = running * effort * ground * (0.14 + 0.05 * Math.sin(this.feet.phase * TAU));
@@ -342,19 +347,18 @@ export class DragonMotion {
     const ground = 1 - air;
     const beat = this.feet.phase * TAU;
     const count = this.tail.length;
+    const each = 7 / count; // a tail of more bones bends less at each of them
     this.tail.forEach((bone, i) => {
       const k = (i + 1) / count;
       const lazy = Math.sin(time * 0.7 - i * 0.55 + seed) * 0.1 * (0.6 + k * 0.8) * (1 - effort * 0.6) * ground;
       const step = -Math.sin(beat - i * 0.5) * 0.085 * effort * (1 - running) * ground;
       const lash = Math.sin(time * 5.2 - i * 0.6) * show * 0.15;
       const steer = -this.turning * 0.045;
-      rig.turn(bone, Y, lazy + step + lash + clamp(steer, -0.13, 0.13) + drift(time * 0.8, i * 0.25 + seed) * 0.05 * air);
-      // In the air the tail straightens out behind; the pose undoes some of its modelled curl.
-      const straight = [0, 0.05, 0.02, 0.03, 0.12, 0.22, 0.28][i] ?? 0;
+      rig.turn(bone, Y, each * (lazy + step + lash + clamp(steer, -0.13, 0.13) + drift(time * 0.8, i * 0.25 + seed) * 0.05 * air));
       const gallop = Math.cos(beat - 0.6 - i * 0.5) * 0.085 * running * effort * ground;
       const wave = Math.sin(this.stroke * TAU - 0.7 - i * 0.55) * 0.06 * this.power * air;
-      rig.turn(bone, X, -straight * air + wave + gallop - (i > 2 ? 0.08 : -0.03) * running * effort * ground +
-        0.02 * Math.sin(time * 1.55 - i * 0.5) * ground - (i < 3 ? this.bodyPitch * 0.25 * ground : 0) + this.flare * (i < 3 ? 0.13 : -0.02) + this.crouch * 0.05);
+      rig.turn(bone, X, each * (wave + gallop - (i > 2 ? 0.08 : -0.03) * running * effort * ground +
+        0.02 * Math.sin(time * 1.55 - i * 0.5) * ground - (i < 3 ? this.bodyPitch * 0.25 * ground : 0) + this.flare * (i < 3 ? 0.13 : -0.02) + this.crouch * 0.05));
     });
   }
 
@@ -374,11 +378,20 @@ export class DragonMotion {
     }
   }
 
-  #legs() {
+  #legs(dt) {
     const { rig, gait, air } = this;
     const tuck = smooth(0.05, 0.75, air) * (1 - this.flare);
     const planted = 1 - air;
     let sink = 0;
+    // The shoulder blades ride back while a forefoot carries weight and forward with its swing.
+    this.legs.forEach((leg, i) => {
+      if (leg.blade < 0) return;
+      const foot = this.feet.feet[i];
+      const along = foot.swing >= 0 ? mix(1, -1, smooth(0, 1, foot.swing)) : mix(-1, 1, foot.stance);
+      leg.slide += (along * this.effort * planted - leg.slide) * ease(18, dt);
+      rig.turn(leg.blade, X, leg.slide * mix(0.17, 0.26, this.running));
+    });
+    rig.solve();
     this.legs.forEach((leg, i) => {
       const foot = this.feet.feet[i];
       const active = this.effort;
@@ -464,7 +477,10 @@ export class DragonMotion {
     const windup = this.motion.flying ? envelope(t, 0.02, 0.26, 0.3, 0.5) : 0;
     pose.beat = beat;
     pose.sweep = mix(0.05, mix(0.72, 0.8, this.flare), power) * Math.max(air, opening);
-    pose.raise = 0.12 + 0.1 * (1 - power) * air + windup * 0.75 + this.flare * 0.2 + show * (0.5 + 0.03 * Math.sin(time * 11)) + bounce + 0.025 * Math.sin(time * 1.55 - 0.5) * ground;
+    // Close to the ground she keeps the stroke high, so that the wings don't strike it.
+    const low = smooth(this.legLength * 3, 0, this.above) * power;
+    pose.sweep *= 1 - 0.18 * low;
+    pose.raise = 0.12 + low * 0.3 + 0.1 * (1 - power) * air + windup * 0.75 + this.flare * 0.2 + show * (0.5 + 0.03 * Math.sin(time * 11)) + bounce + 0.025 * Math.sin(time * 1.55 - 0.5) * ground;
     pose.shut = fold;
     // Half closed on the way up, so that the air lets go of the wing. Swept back in a dive.
     const dive = smooth(-3, -9, this.climb) * (1 - this.flare) * air;
