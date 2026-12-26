@@ -1,28 +1,54 @@
-// The valley's materials. Sun, sky, haze and shadows come from the Light team's painted.js.
+// One light model for everything: warm sun with a soft wrapped edge, baked bounce light, cool rim, sunward haze.
 import * as THREE from 'three';
-import { paintedLightGLSL, paintedLightUniforms } from '../../../craft/light/painted.js';
-import { GI_SCALE } from './palette.js';
+import { movingShadowGLSL, movingShadowUniforms } from '../../../craft/light/painted.js';
+import { SUN_DIR, SUN, SKY_TOP, SKY_LOW, GI_SCALE } from './palette.js';
 import { rng, noise, fbm } from './noise.js';
 
 export const U = {
-  uTime: { value: 0 }, uClay: { value: 0 }, uWind: { value: 1 }, ...paintedLightUniforms,
+  uTime: { value: 0 }, uClay: { value: 0 }, uWind: { value: 1 }, uSun: { value: new THREE.Vector3(...SUN_DIR) },
+  uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uShadowFar: { value: null }, uShadowFarM: { value: new THREE.Matrix4() },
   uNoise: { value: null }, uHeight: { value: null }, uCtrl: { value: null }, uCtrl2: { value: null }, uDense: { value: 1 },
-  // up to four places where grass parts (x, z, radius)
-  uPart: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(0, 0, 0)) },
+  // the shared light's moving shadows, and up to four places where grass parts (x, z, radius)
+  ...movingShadowUniforms, uPart: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(0, 0, 0)) },
 };
 export function noiseTexture() { // tileable: r fine, g broad, b streaks, a cells
   const S = 256, d = new Uint8Array(S * S * 4), til = (x, y, f, o, sx = 1) => { let v = 0; for (const [a, b, w] of [[0, 0, (1 - x) * (1 - y)], [1, 0, x * (1 - y)], [0, 1, (1 - x) * y], [1, 1, x * y]]) v += w * fbm((x - a) * f * sx + o + 40, (y - b) * f + o + 40, 4); return v; };
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const u = x / S, v = y / S, i = (y * S + x) * 4, st = a => Math.max(0, Math.min(255, ((a - 0.5) * 2.3 + 0.5) * 255)); d[i] = st(til(u, v, 22, 0)); d[i + 1] = st(til(u, v, 5, 9)); d[i + 2] = st(til(u, v, 34, 21, 0.09)); d[i + 3] = st(til(u, v, 9, 33)); }
   const t = new THREE.DataTexture(d, S, S); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
+const g3 = a => `vec3(${a.map(v => v.toFixed(4)).join(',')})`;
 export const COMMON = /* glsl */`
 precision highp float; precision highp sampler2D;
-uniform float uTime, uClay, uWind, uDense; uniform sampler2D uNoise, uHeight, uCtrl, uCtrl2; uniform vec3 uPart[4];
+uniform float uTime, uClay, uWind, uDense; uniform vec3 uSun; uniform sampler2D uShadow, uShadowFar, uNoise, uHeight, uCtrl, uCtrl2; uniform mat4 uShadowM, uShadowFarM; uniform vec3 uPart[4];
+const vec3 SUN = ${g3(SUN)}; const vec3 SKYT = ${g3(SKY_TOP)}; const vec3 SKYL = ${g3(SKY_LOW)};
 float sat(float x){ return clamp(x,0.,1.); }
-${paintedLightGLSL}
+float cloudShade(vec3 p){ vec2 q = (p.xz + uSun.xz/uSun.y*-p.y)*.00115 + vec2(uTime*.0016, uTime*.0005); float n = textureLod(uNoise, q, 0.).g*.7 + textureLod(uNoise, q*2.3+.3, 0.).g*.3; return mix(.42, 1., smoothstep(.36,.5,n)); }
+${movingShadowGLSL}
+float sunMapAt(vec3 p, float soft){
+  vec3 c = (uShadowM*vec4(p,1.)).xyz; float s = 0.;
+  if(all(greaterThan(c,vec3(.002))) && all(lessThan(c,vec3(.998)))){
+    float a0 = fract(sin(dot(floor(p.xz*37.),vec2(12.99,78.23)))*43758.5)*0.;
+    for(int i=0;i<9;i++){ float r = sqrt((float(i)+.5)/9.), a = float(i)*2.39996+a0; s += step(c.z-.0011, texture2D(uShadow, c.xy+vec2(cos(a),sin(a))*r*soft/4096.).r); }
+    return s/9.;
+  }
+  c = (uShadowFarM*vec4(p,1.)).xyz; if(any(lessThan(c,vec3(.002)))||any(greaterThan(c,vec3(.998)))) return 1.;
+  for(int i=0;i<4;i++){ float a=float(i)*1.5708+.6; s += step(c.z-.0022, texture2D(uShadowFar, c.xy+vec2(cos(a),sin(a))*1.1/2048.).r); } return s/4.;
+}
+float shadowAt(vec3 p, float soft){ return sunMapAt(p,soft)*movingShadow(p); }
+float sunMapFast(vec3 p){ vec3 c = (uShadowM*vec4(p,1.)).xyz; if(any(lessThan(c,vec3(.002)))||any(greaterThan(c,vec3(.998)))){ c=(uShadowFarM*vec4(p,1.)).xyz; if(any(lessThan(c,vec3(.002)))||any(greaterThan(c,vec3(.998)))) return 1.; return step(c.z-.0022, texture2D(uShadowFar,c.xy).r);} float s=0.; for(int i=0;i<4;i++){ float a=float(i)*1.5708+.6; s+=step(c.z-.0013, texture2D(uShadow, c.xy+vec2(cos(a),sin(a))*2.2/4096.).r);} return s*.25; }
+float shadowFast(vec3 p){ return sunMapFast(p)*movingShadow(p); }
+vec3 hazeColor(vec3 V){ float s = max(dot(V,uSun),0.); vec3 h = mix(vec3(.60,.73,.80), vec3(.86,.80,.64), sat(.5+.5*dot(normalize(V.xz+1e-4),normalize(uSun.xz)))); return h + vec3(1.,.72,.34)*(pow(s,6.)*.27 + pow(s,40.)*.45); }
+vec3 haze(vec3 c, vec3 P){ vec3 d = P-cameraPosition; float D = length(d); vec3 V = d/D;
+  float lowmist = exp(-max(P.y-1.,0.)*.09)*smoothstep(40.,280.,D)*.10; float f = 1.-exp(-pow(D*.00082,1.15)); f = sat(f+lowmist*(1.-f))*mix(1.,.30,sat((cameraPosition.y-25.)/150.)); f*=mix(1.,.66,smoothstep(80.,230.,P.y)); return mix(c, hazeColor(V), f*.93); }
 float hash2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 // flecks of gold: they wink as the eye moves past
 vec3 flecks(vec2 q, vec3 V, float amt){ vec2 c=floor(q*6.5), f=fract(q*6.5)-.5; float h=hash2(c); f-=(vec2(hash2(c+3.),hash2(c+7.))-.5)*.6; float on=step(1.-.075*amt,h)*smoothstep(.17,.05,length(f)); float tw=pow(.5+.5*sin(h*900.+dot(V,vec3(31.,17.,23.))+uTime*(.7+h)),6.); return vec3(2.6,1.55,.35)*on*(.10+1.5*tw); }
+vec3 skyFill(vec3 N){ float t = N.y*.5+.5; return mix(vec3(.30,.33,.20), mix(SKYL*.62,SKYT*.95,.55), smoothstep(.0,1.,t))*.92; }
+vec3 lightIt(vec3 alb, vec3 N, vec3 V, vec3 gi, float sh, float wrap, float rim){
+  float nl = dot(N,uSun), d = smoothstep(-wrap,1.,nl); d = mix(max(nl,0.), d, .8);
+  vec3 term = mix(vec3(1.,.62,.48), vec3(1.), smoothstep(0.,.55,d));
+  vec3 c = alb*(SUN*term*d*sh + gi);
+  float fr = pow(1.-sat(dot(N,-V)),3.); c += fr*rim*(alb*.7+.06)*(mix(vec3(.45,.62,.85),SUN*.55,sat(dot(V,uSun)*.8+.2)*sh)); return c; }
 `;
 // turf and barley colours, shared by the ground and by every blade so they always melt together
 export const MEADOW = /* glsl */`
@@ -185,14 +211,35 @@ export const flowerMat = () => material({ side: THREE.DoubleSide, vs: /* glsl */
 attribute vec4 iP; attribute vec4 iC; varying vec3 vC,vP; varying float vS; void main(){ vec3 p=position; float a=iC.w*6.28; float c=cos(a),s=sin(a); p.xz=mat2(c,-s,s,c)*p.xz; float st=step(uv.x,.5); float h=iP.w; p.xz*=st>.5?1.:(.75+iC.w*.5); p.y=st>.5?p.y*h:h+p.y; float g=gust(iP.xz); p.x+=(.05+.2*g+.03*sin(uTime*3.+iP.x*3.))*h*(st>.5?position.y*position.y:1.); vec3 w=p+iP.xyz; vP=w; vS=shadowFast(w+vec3(0.,.2,0.)); vC=st>.5?vec3(.10,.22,.03):uv.x>.9?vec3(1.,.62,.06):iC.rgb; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`, fs: /* glsl */`
 varying vec3 vC,vP; varying float vS; void main(){ vec3 V=normalize(vP-cameraPosition); float sh=vS*cloudShade(vP); vec3 a=uClay>.5?vec3(.55):vC; vec3 c=lightIt(a,vec3(0.,1.,0.),V,skyFill(vec3(0.,1.,0.)),sh,.5,0.)+a*SUN*.25*sh; gl_FragColor=vec4(haze(c,vP),1.); }` });
 
-export const waterMat = () => material({ transparent: true, depthWrite: false, vs: `varying vec3 vP; void main(){ vP=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`, fs: /* glsl */`
+export const SKYFN = /* glsl */`
+vec3 skyCol(vec3 V, bool clouds){ float y=max(V.y,0.), s=max(dot(V,uSun),0.); vec3 c=mix(vec3(.50,.71,.86),vec3(.115,.30,.62),smoothstep(.03,.62,y)); vec3 hz=hazeColor(normalize(vec3(V.x,.0,V.z)+vec3(0.,V.y,0.))); c=mix(hz,c,smoothstep(-.01,.24,y)); c+=vec3(1.,.70,.32)*(pow(s,9.)*.24+pow(s,90.)*.55)+vec3(1.,.9,.7)*(smoothstep(.9975,.9999,s)*3.5+pow(s,400.)*1.2);
+  if(!clouds||V.y<.012) return c; 
+  // two painted layers: thin streaks high up, soft heaps lower down
+  vec2 q=V.xz/(V.y+.10); vec2 w=vec2(uTime*.0011,0.); float n=texture2D(uNoise,q*vec2(.020,.062)+w).g*.62+texture2D(uNoise,q*vec2(.055,.17)+w*1.6+.3).g*.28+texture2D(uNoise,q*vec2(.16,.45)+w*2.).r*.10; float d=smoothstep(.53,.78,n)*smoothstep(.02,.15,V.y);
+  float n2=texture2D(uNoise,(q+uSun.xz*.35)*vec2(.020,.062)+w).g*.7+.3*texture2D(uNoise,(q+uSun.xz*.35)*vec2(.055,.17)+w*1.6+.3).g; float lit=sat(.62+(n-n2)*2.2); vec3 cc=mix(vec3(.66,.66,.78),vec3(1.10,1.0,.86),lit); cc+=vec3(1.,.6,.3)*pow(s,5.)*.45; c=mix(c,cc,d*.86);
+  float az=atan(V.z,V.x); float turn=az/6.283185; float base=textureLod(uNoise,vec2(turn*3.+uTime*.0004,.37),0.).g; float hp=0.; vec2 uvh=vec2(turn*4.,V.y*2.2)+vec2(uTime*.0006,0.); float f=textureLod(uNoise,uvh,0.).g*.6+textureLod(uNoise,uvh*3.+.2,0.).a*.27+textureLod(uNoise,uvh*7.,0.).r*.13; float top=mix(.03,.235,smoothstep(.40,.72,base)); float m=smoothstep(-.045,.055,(top-V.y)+(f-.5)*.17)*smoothstep(.012,.06,V.y)*smoothstep(.36,.56,base);
+  float f2=textureLod(uNoise,uvh+vec2(-.022,.030),0.).g*.6+textureLod(uNoise,(uvh+vec2(-.022,.030))*3.+.2,0.).a*.27+.065; float l2=sat(.55+(f-f2)*2.8+(V.y-top*.5)*2.2); vec3 c2=mix(vec3(.62,.67,.80),vec3(1.12,1.03,.90),smoothstep(.15,.85,l2)); c2=mix(c2,hz*1.02,smoothstep(.13,.02,V.y)*.75); c2+=vec3(1.,.62,.3)*pow(s,4.)*.35; c=mix(c,c2,m*.93); return c; }
+`;
+export const skyMat = () => { const m = material({ side: THREE.BackSide, depthWrite: false, vs: `varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position=p.xyww; }`, fs: SKYFN + `varying vec3 vD; void main(){ vec3 V=normalize(vD); gl_FragColor=vec4(uClay>.5?mix(vec3(.62,.64,.66),vec3(.42,.47,.54),sat(V.y*2.)):skyCol(V,true),1.); }` }); m.depthFunc = THREE.LessEqualDepth; return m; };
+
+export const waterMat = () => material({ transparent: true, depthWrite: false, vs: `varying vec3 vP; void main(){ vP=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`, fs: SKYFN + /* glsl */`
 varying vec3 vP; attribute_none
 void main(){ vec2 uv=vP.xz/400.+.5; bool ins=all(greaterThan(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.))); float bed=ins?texture2D(uHeight,uv).r:-2.4; float dep=vP.y-bed; vec3 V=normalize(vP-cameraPosition); float D=length(vP-cameraPosition);
   vec2 fl=vec2(-.10,.30)*uTime; float a=texture2D(uNoise,vP.xz*.075+fl*.05).g, b=texture2D(uNoise,vP.xz*.19-fl*.10+.3).r, c0=texture2D(uNoise,vP.xz*.21+fl*.12+vec2(a*.2,0.)).a; vec2 e=vec2(.35,0.); float h0=texture2D(uNoise,vP.xz*.11+fl*.07).a+.5*b, hx=texture2D(uNoise,(vP.xz+e.xy)*.11+fl*.07).a+.5*texture2D(uNoise,(vP.xz+e.xy)*.19-fl*.10+.3).r, hz=texture2D(uNoise,(vP.xz+e.yx)*.11+fl*.07).a+.5*texture2D(uNoise,(vP.xz+e.yx)*.19-fl*.10+.3).r;
   float far=smoothstep(200.,30.,D); vec3 N=normalize(vec3((h0-hx)*.55*far,1.,(h0-hz)*.55*far)); float F=.04+.96*pow(1.-sat(dot(N,-V)),4.); vec3 R=reflect(V,N); R.y=abs(R.y);
   vec3 deep=mix(vec3(.050,.27,.27),vec3(.018,.115,.17),smoothstep(.2,1.4,dep)); float sh=shadowAt(vP,5.)*cloudShade(vP); vec3 c=deep*(.42+.85*sh); 
   // banks and trees darken the mirror near the edge
-  vec3 sky=skyCol(R); float bank=ins?smoothstep(1.35,.45,dep)*smoothstep(.5,.05,R.y):0.; sky=mix(sky,vec3(.075,.13,.05),bank*.65); c=mix(c,sky,F*.9);
+  vec3 sky=skyCol(R,false); float bank=ins?smoothstep(1.35,.45,dep)*smoothstep(.5,.05,R.y):0.; sky=mix(sky,vec3(.075,.13,.05),bank*.65); c=mix(c,sky,F*.9);
   vec3 H=normalize(uSun-V); c+=SUN*pow(sat(dot(N,H)),320.)*1.6*sh; c+=SUN*.10*smoothstep(.70,.82,c0*.6+b*.4)*sh*sat(dot(V,uSun)*.6+.5);
   c+=flecks((vP.xz+V.xz/max(-V.y,.2)*dep*.6)*.8,V,1.4)*smoothstep(1.7,.4,dep)*sh*(ins?1.:0.)*(1.-smoothstep(15.,45.,D))*(1.-uClay); float ring=dep+ (a-.5)*.35+.05*sin(uTime*.9+a*9.); float foam=ins?(smoothstep(.16,.05,ring)*.8+smoothstep(.05,.02,abs(ring-.36))*.4*smoothstep(.45,.6,b)):0.; c=mix(c,vec3(.92,.95,.90)*(.35+.75*sh),sat(foam)); if(uClay>.5) c=vec3(.45,.48,.50)*(.6+.4*sh)+F*.2;
   gl_FragColor=vec4(haze(c,vP),ins?sat(smoothstep(-.02,.75,dep)*.62+.30+F*.4+foam):1.); }`.replace('attribute_none', '') });
+
+// The shader's cloudShade, for things that are lit elsewhere, such as characters.
+export function cloudShadeAt(x, y, z) {
+  const { data, width: S } = U.uNoise.value.image, { x: sx, y: sy, z: sz } = U.uSun.value, t = U.uTime.value;
+  const at = (u, v) => { u = u * S - 0.5; v = v * S - 0.5; const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, g = (m, n) => data[((n & (S - 1)) * S + (m & (S - 1))) * 4 + 1] / 255;
+    return (g(i, j) * (1 - a) + g(i + 1, j) * a) * (1 - b) + (g(i, j + 1) * (1 - a) + g(i + 1, j + 1) * a) * b; };
+  const u = (x - sx / sy * y) * 0.00115 + t * 0.0016, v = (z - sz / sy * y) * 0.00115 + t * 0.0005;
+  const n = at(u, v) * 0.7 + at(u * 2.3 + 0.3, v * 2.3 + 0.3) * 0.3, k = Math.min(1, Math.max(0, (n - 0.36) / 0.14));
+  return 0.42 + 0.58 * k * k * (3 - 2 * k);
+}

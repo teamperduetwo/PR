@@ -25,7 +25,7 @@ export const SLOT = {
   CLOUD: 5,   // xy drift (m), z 1/size, w darkness of cloud shade
   MISC: 6,    // x cloud cover, y cloud edge softness, z warm shadow edge, w time
   WARM: 8,    // rgb haze colour on the sun's side of the horizon
-  SWITCH: 7,  // x 1 only while a scene lit by this module is drawn, y the use of a fixed sun map: 0 none, 1 with the cascades, 2 beyond them
+  SWITCH: 7,  // x 1 only while a scene lit by this module is drawn, y 1 if the last sun map is a fixed one
 };
 
 export function setSlot(slot, x, y, z, w) {
@@ -96,7 +96,7 @@ vec3 atmApply( vec3 color, vec3 origin, vec3 ray ) {
 
 // Sunlight that gets through the drifting clouds, at a world position.
 float atmCloudShade( vec3 world ) {
-  if ( uAtm[ 5 ].w <= 0.0 ) return 1.0;
+  if ( uAtm[ 5 ].w <= 0.0 ) return 1.0 + uAtm[ 5 ].w; // one value for everything, given by the world
   vec2 p = world.xz - uAtm[ 0 ].xz * ( world.y / max( uAtm[ 0 ].y, 0.15 ) );
   p = ( p - uAtm[ 5 ].xy ) * uAtm[ 5 ].z;
   float n = 0.62 * atmNoise( p ) + 0.27 * atmNoise( p * 2.17 + 19.7 ) + 0.11 * atmNoise( p * 4.6 + 3.1 );
@@ -227,8 +227,7 @@ function patch() {
       }
     }
     #pragma unroll_loop_end
-    // 1: the fixed map holds scenery the cascades lack. 2: it takes over where they end.
-    return uAtm[ 7 ].y > 1.5 ? lit + remain * fixedLit : ( lit + remain ) * fixedLit;
+    return ( lit + remain ) * fixedLit;
   }
 #endif
 
@@ -294,9 +293,3 @@ vec3 sunShadowTint( float lit ) {
 }
 
 patch();
-
-// Must run before the first render. 4 taps a side is cheap, 6 is softer.
-export function setShadowTaps(taps) {
-  ShaderChunk.shadowmap_pars_fragment = ShaderChunk.shadowmap_pars_fragment
-    .replace(/#define SUN_TAPS .*/, `#define SUN_TAPS ${taps}`);
-}

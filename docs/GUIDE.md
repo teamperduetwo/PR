@@ -14,7 +14,7 @@ The approved look is [docs/look/arrival.webp](look/arrival.webp), the first view
 glance. Put that picture in the pull request. The approved picture is replaced only when elijah
 prefers a new one.
 
-The village keeps its own ground, plants and water (`keepsScenery`) under the shared light,
+The village keeps its own ground, plants, water, sky, haze and light (`keepsScenery`, `drawsSky`),
 because they are part of that look. Other teams' systems come in where they pass the same check.
 
 ## Commands

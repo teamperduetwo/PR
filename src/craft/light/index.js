@@ -12,10 +12,10 @@ export async function apply(stage) {
   current = light;
   await light.prepare();
   const shafts = stage.pieces?.world?.anchors?.shafts;
-  if (shafts) light.setShafts(shafts);
+  if (shafts && !stage.pieces.world.drawsSky) light.setShafts(shafts);
   return {
     light,
-    update: (dt, t) => light.update(dt, t),
+    update: (dt, t) => light.update(dt, t, stage.focus),
     dispose() {
       light.dispose();
       if (current === light) current = null;
@@ -23,7 +23,7 @@ export async function apply(stage) {
   };
 }
 
-/** Changes the mood of the scene being played: golden, morning, day or dusk. */
+/** Changes the mood of the scene being played: golden, morning, day or dusk. A world that draws its own sky ignores it. */
 export function setMood(name, seconds = 4) {
   current?.setMood(name, seconds);
 }

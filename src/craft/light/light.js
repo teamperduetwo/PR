@@ -2,9 +2,9 @@ import { Color, FogExp2, Group, MathUtils, Vector3 } from 'three';
 import { SLOT, atm, setSlot } from './atmosphere.js';
 import { CloudPanorama } from './clouds.js';
 import { cloneMood, mixMoods, moods } from './moods.js';
-import { PaintedWorldLight } from './painted.js';
+import { stopMovingShadow, updateMovingShadow } from './painted.js';
 import { LightShafts } from './shafts.js';
-import { CHARACTERS_ONLY, NEAR_SCENERY, SunCascades } from './shadows.js';
+import { CHARACTERS_ONLY, SunCascades } from './shadows.js';
 import { Sky } from './sky.js';
 
 const UP = new Vector3(0, 1, 0);
@@ -21,23 +21,22 @@ export class WorldLight {
     this.sunColor = new Color();
     this.group = new Group();
     this.group.name = 'light';
-    const fixedSunMap = pieces?.world?.fixedSunMap;
-    // Scenery that casts for itself near the camera needs the world's fixed map only further out.
-    let casts = false;
-    pieces?.world?.object.traverse((part) => { casts ||= part.isMesh && part.castShadow; });
-    this.fixedUse = fixedSunMap ? (casts ? 2 : 1) : 0;
-    this.sun = new SunCascades(quality, [undefined, CHARACTERS_ONLY[quality], NEAR_SCENERY[quality]][this.fixedUse]);
+    // A painted world draws its own sky and haze, and brings the sun map of its scenery.
+    this.painted = pieces?.world?.drawsSky ? pieces.world : null;
+    this.sun = new SunCascades(quality, this.painted ? CHARACTERS_ONLY[quality] : undefined);
+    if (this.painted) this.sun.setFixedMap(this.painted.fixedSunMap);
     this.sky = new Sky(renderer, quality);
     this.clouds = new CloudPanorama(renderer, quality);
-    this.group.add(this.sun, this.sky.dome, this.sky.probe);
-    this.painted = fixedSunMap ? new PaintedWorldLight(this.sun, fixedSunMap, this.fixedUse) : null;
+    this.group.add(this.sun, this.sky.probe);
+    if (!this.painted) this.group.add(this.sky.dome);
     // Characters stand in the shade of trees and houses, so everything that casts also receives.
     for (const piece of [pieces?.hero, pieces?.dragon]) {
       piece?.object.traverse((part) => { if (part.isMesh && part.castShadow) part.receiveShadow = true; });
     }
     this.shafts = null;
     this.change = null;
-    this.drift = 119; // starts with the arrival wheat in full sun and soft shade over the village
+    this.drift = 0;
+    this.shade = 1;
     this.time = 0;
 
     scene.background = null;
@@ -50,9 +49,9 @@ export class WorldLight {
       this.before.call(scene, r, s, camera, target);
       this.#writeAtmosphere();
       atm[SLOT.SWITCH * 4] = 1;
-      atm[SLOT.SWITCH * 4 + 1] = this.fixedUse;
+      atm[SLOT.SWITCH * 4 + 1] = this.painted ? 1 : 0;
       this.sun.update(camera);
-      this.painted?.update();
+      if (this.painted) updateMovingShadow(this.sun);
     };
     scene.onAfterRender = (r, s, camera) => {
       atm[SLOT.SWITCH * 4] = 0;
@@ -71,8 +70,8 @@ export class WorldLight {
   setMood(mood, seconds = 0) {
     const to = typeof mood === 'string' ? moods[mood] : mood;
     if (!to) throw new Error(`Unknown mood "${mood}". Known: ${Object.keys(moods).join(', ')}`);
-    const { azimuth, elevation } = this.painted ? this.mood : to;
-    this.change = { from: cloneMood(this.mood), to: { ...to, azimuth, elevation }, seconds, t: 0 };
+    if (this.painted) return; // its own sky and baked light know one time of day
+    this.change = { from: cloneMood(this.mood), to, seconds, t: 0 };
     if (!seconds) this.#advance(0);
   }
 
@@ -89,8 +88,11 @@ export class WorldLight {
     this.group.add(this.shafts);
   }
 
-  update(dt, t) {
+  /** `focus` is where the hero stands. */
+  update(dt, t, focus) {
     this.time = t;
+    // The painted world's clouds are huge, so characters near each other share one shade.
+    if (this.painted) this.shade = this.painted.cloudShadeAt(focus.x, focus.z);
     this.drift += dt;
     if (this.change) this.#advance(dt);
     const u = this.sky.uniforms;
@@ -159,7 +161,6 @@ export class WorldLight {
     this.sun.setSun(env.sunDirection, this.sunColor, m.sunIntensity);
     this.#writeAtmosphere();
     this.sky.setMood(m, env.sunDirection);
-    this.painted?.setMood(m);
 
     // The same light in simple form, for shaders that do their own.
     this.sky.fillAt(UP, env.skyColor);
@@ -183,7 +184,7 @@ export class WorldLight {
     setSlot(SLOT.NEAR, m.hazeNear[0], m.hazeNear[1], m.hazeNear[2], m.hazeStart);
     setSlot(SLOT.WARM, m.hazeWarm[0], m.hazeWarm[1], m.hazeWarm[2], 0);
     setSlot(SLOT.HEIGHT, m.mist, m.mistFalloff, m.mistBase, m.mistWisps);
-    setSlot(SLOT.CLOUD, drift * 3.2, drift * 1.5, 1 / 85, m.cloudShadow);
+    setSlot(SLOT.CLOUD, drift * 3.2, drift * 1.5, 1 / 85, this.painted ? this.shade - 1 : m.cloudShadow);
     setSlot(SLOT.MISC, m.cover, 0.09, m.shadowWarmth, this.time);
   }
 
@@ -195,7 +196,7 @@ export class WorldLight {
     this.scene.environment = null;
     this.scene.fog = null;
     this.setShafts([]);
-    this.painted?.dispose();
+    if (this.painted) stopMovingShadow();
     this.sun.dispose();
     this.sky.dispose();
     this.clouds.dispose();
