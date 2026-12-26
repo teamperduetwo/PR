@@ -29,17 +29,24 @@ export async function withGame({ query, port, width = 960, height = 540 }, play)
         await new Promise((resolve) => setTimeout(resolve));
       }
     }, [seconds, frames]);
+    /** Moves time along without drawing, for the parts that nobody looks at. */
+    const pass = (seconds) => page.evaluate((s) => {
+      const { view } = window.game;
+      view.render = () => {};
+      for (let left = s; left > 0; left -= 0.1) window.game.step(Math.min(left, 0.1));
+      delete view.render;
+    }, seconds);
     const until = async (condition, label) => {
       for (let i = 0; i < 1200; i += 1) {
         if (await page.evaluate(condition)) return;
         if (errors.length) break;
-        await step(0.1);
+        await pass(0.1);
         await page.waitForTimeout(20);
       }
       assert.fail(`${label} did not happen`);
     };
     const shot = (name) => page.screenshot({ path: `${OUTPUT}${name}.png` });
-    await play({ page, step, until, shot });
+    await play({ page, step, pass, until, shot });
     assert.deepEqual(errors, []);
   } catch (error) {
     if (errors.length) console.error(errors.join('\n'));
