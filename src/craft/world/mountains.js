@@ -105,8 +105,8 @@ void main(){
   // Snow lies on the gentler planes and in the gullies, and thins out downhill with a drawn edge.
   float line = h - (128.+60.*(n-.5)) + (N.y-.72)*170. - (l.w-.5)*60. + (fine-.5)*30. + (grain-.5)*5. + 90.*smoothstep(190.,290.,h);
   float snow = edge(line, 2.);
-  vec3 rockLit = mix(vec3(.50,.44,.38), vec3(.60,.52,.43), fine), rockDim = vec3(.215,.265,.345);
-  vec3 snowLit = vec3(1.42,1.26,1.04), snowDim = mix(vec3(.50,.63,.83), vec3(.66,.76,.90), l.w);
+  vec3 rockLit = mix(vec3(.66,.55,.45), vec3(.76,.64,.51), fine), rockDim = vec3(.27,.36,.52);
+  vec3 snowLit = vec3(1.52,1.31,1.03), snowDim = mix(vec3(.43,.59,.88), vec3(.60,.74,.96), l.w);
   vec3 lit = mix(rockLit, snowLit, snow), dim = mix(rockDim, snowDim, snow);
   // Woods climb the lower slopes in pointed tongues, higher in the hollows.
   float wood = edge(96.+38.*(n-.5)-(l.w-.5)*46.+(fine-.5)*34.+(grain-.5)*20.-h, 2.);
@@ -120,8 +120,10 @@ void main(){
   if(uClay>.5) c = vec3(.50,.47,.43)*(.45+.8*sun);
   // Air gathers in layers: each range stands clear of the one behind it, and every foot fades into mist.
   float foot = exp(-max(h,0.)/mix(30., 80., smoothstep(.2,1.,range)));
-  float air = mix(mix(.42,.28,smoothstep(.5,1.,range)), .52, back); air = air+(1.-air)*foot*mix(.30,.42,smoothstep(.4,1.,range));
-  gl_FragColor = vec4(mix(c, hazeColor(V), air), 1.);
+  float air = mix(mix(.42,.26,smoothstep(.5,1.,range)), .60, back); air = air+(1.-air)*foot*mix(.30,.42,smoothstep(.4,1.,range));
+  // The foothills carry on the cool tone of the hills before them. Mist at the feet and the ranges behind stay pale.
+  vec3 tone = mix(hazeColor(V), vec3(.52,.69,.82), .55*(1.-smoothstep(.5,1.,range))*(1.-foot)+.22*back);
+  gl_FragColor = vec4(mix(c, tone, air), 1.);
 }`,
 });
 

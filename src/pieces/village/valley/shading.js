@@ -40,7 +40,9 @@ float sunMapFast(vec3 p){ vec3 c = (uShadowM*vec4(p,1.)).xyz; if(any(lessThan(c,
 float shadowFast(vec3 p){ return sunMapFast(p)*movingShadow(p); }
 vec3 hazeColor(vec3 V){ float s = max(dot(V,uSun),0.); vec3 h = mix(vec3(.60,.73,.80), vec3(.86,.80,.64), sat(.5+.5*dot(normalize(V.xz+1e-4),normalize(uSun.xz)))); return h + vec3(1.,.72,.34)*(pow(s,6.)*.27 + pow(s,40.)*.45); }
 vec3 haze(vec3 c, vec3 P){ vec3 d = P-cameraPosition; float D = length(d); vec3 V = d/D;
-  float lowmist = exp(-max(P.y-1.,0.)*.09)*smoothstep(40.,280.,D)*.10; float f = 1.-exp(-pow(D*.00082,1.15)); f = sat(f+lowmist*(1.-f))*mix(1.,.30,sat((cameraPosition.y-25.)/150.)); f*=mix(1.,.66,smoothstep(80.,230.,P.y)); return mix(c, hazeColor(V), f*.93); }
+  float lowmist = exp(-max(P.y-1.,0.)*.09)*smoothstep(40.,280.,D)*.10; float f = 1.-exp(-pow(D*.00082,1.15)); f = sat(f+lowmist*(1.-f))*mix(1.,.30,sat((cameraPosition.y-25.)/150.)); f*=mix(1.,.54,smoothstep(80.,230.,P.y));
+  // The hills between the village and the mountains take a cool tone, so each distance reads as its own layer.
+  float hills = smoothstep(230.,430.,D)*(1.-smoothstep(700.,1300.,D)); return mix(c, mix(hazeColor(V), vec3(.47,.66,.80), hills*.6), f*.93); }
 float hash2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 // flecks of gold: they wink as the eye moves past
 vec3 flecks(vec2 q, vec3 V, float amt){ vec2 c=floor(q*6.5), f=fract(q*6.5)-.5; float h=hash2(c); f-=(vec2(hash2(c+3.),hash2(c+7.))-.5)*.6; float on=step(1.-.075*amt,h)*smoothstep(.17,.05,length(f)); float tw=pow(.5+.5*sin(h*900.+dot(V,vec3(31.,17.,23.))+uTime*(.7+h)),6.); return vec3(2.6,1.55,.35)*on*(.10+1.5*tw); }
