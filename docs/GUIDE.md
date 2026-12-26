@@ -3,10 +3,27 @@
 An original dragon-raising game for desktop browsers, for players of 13 and up. How it looks is
 its main selling point. Read [CONVENTIONS.md](CONVENTIONS.md) for scale, colour, light and budgets.
 
+## The first rule: visual quality is the number one goal
+
+A stranger who glances at the game should be impressed. Take the time that needs, and build strong
+systems underneath. Speed comes from smarter methods, never from making the picture look worse.
+
+The approved look is [docs/look/arrival.webp](look/arrival.webp), the first view of the village.
+**Before any change to the picture merges**, run `npm run arrival` and open
+`tests/output/arrival-compare.png`. Merge only if the new picture looks as good or better at a
+glance. Put that picture in the pull request. The approved picture is replaced only when elijah
+prefers a new one.
+
+The village keeps its own ground, plants, water, sky, haze and light (`keepsScenery`, `drawsSky`),
+because they are part of that look. Other teams' systems come in where they pass the same check.
+
+## Commands
+
     npm install
     npm run dev                       # play it locally
     npm test                          # rules and movement
     npm run smoke                     # plays the opening in a real browser with stand-ins
+    npm run arrival                   # the first view beside the approved picture
     npm run look                      # pictures of the finished pieces in tests/output/ (slow)
 
 Useful addresses: `?skip` (straight to the village), `?debug` (frame rate, draw calls),

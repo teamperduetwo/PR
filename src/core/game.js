@@ -196,6 +196,7 @@ export class Game {
     if (quality !== this.save.settings.quality) {
       this.governor = new ResolutionGovernor();
       this.view.setScale(1);
+      this.village?.world.setDetail?.(1);
       this.view.setQuality(this.save.settings.quality);
     }
     storeSave(this.save);
@@ -206,7 +207,10 @@ export class Game {
     this.view.renderer.setAnimationLoop((now) => {
       const dt = Math.max(0, (now - last) / 1000);
       last = now;
-      if (this.governor.frame(dt)) this.view.setScale(this.governor.scale);
+      if (this.governor.frame(dt)) {
+        if (this.view.scale !== this.governor.scale) this.view.setScale(this.governor.scale);
+        this.village?.world.setDetail?.(this.governor.detail);
+      }
       this.frameTime = dt;
       this.step(Math.min(dt, MAX_STEP));
     });

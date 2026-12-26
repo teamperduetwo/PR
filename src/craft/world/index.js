@@ -34,7 +34,7 @@ function castShadows(village) {
 /** World team: terrain, foliage, water. */
 export async function apply({ scene, camera, focus, env, renderer, quality, breathe, pieces }) {
   const { world, dragon } = pieces;
-  if (world?.object.name !== 'village') return undefined; // the stand-in has ground of its own
+  if (world?.object.name !== 'village' || world.keepsScenery) return undefined; // it brings its own land
   env.fogDensity = 0.0012; // until the Light team's shared haze arrives, close to the valley's own
   const nature = await createNature({ land: { ...landFromVillage(layout), horizon: false }, env, renderer, quality, breathe });
   scene.add(nature.object);

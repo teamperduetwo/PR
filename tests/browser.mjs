@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { preview } from 'vite';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const OUTPUT = new URL('./output/', import.meta.url).pathname;
+export const OUTPUT = new URL('./output/', import.meta.url).pathname;
 
 /**
  * Serves dist/ from a sub-folder, as GitHub Pages does, and opens it in a browser whose
