@@ -44,7 +44,7 @@ so that loading progress is counted and files are shared.
 | `hero`      | `setMotion({speed, turning, grounded})`, `play(clip)`, `setSlot(slot, id)` |
 | `dragon`    | `create(ctx)` returns `{ spawn(options) }`; each spawn has `object`, `setMotion({speed, flying})`, `play(clip)`, `update` |
 | `village`   | `heightAt(x, z)`, `collide(position, radius)` (pushes position out of things), `walkable(x, z)`, `spawn {position, heading}`, `anchors` (named places; `meet` is where the first dragon waits), `environment` (its own values for `ctx.env`), `setMovingShadow(depthTexture, matrix)` if its own shadows are drawn once |
-| `cinematic` | `scene`, `camera`, `play()`, `update`, `finished`, `skip()`; dragons come from a factory it is given |
+| `cinematic` | `scene` and `camera`, or its own `render(clear)` and `resize(width, height, ratio, scale)`; `play()`, `update`, `finished`, `skip()`, `leave()`; dragons come from a factory it is given |
 | `loading`   | `show()`, `setProgress(0..1)`, `hide()` (promise); progress is real loading |
 | `ui`        | `tokens.css`, component CSS and functions that build elements; everything under one root element |
 

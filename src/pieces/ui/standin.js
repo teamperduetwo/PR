@@ -8,7 +8,7 @@ export async function create({ root }) {
   const title = element('div', 'title');
   const start = element('button', '', 'Play');
   title.append(start);
-  const skip = element('div', 'skip card', 'Space: skip');
+  const skip = element('div', 'skip card', 'Hold Space to skip');
   const goal = element('div', 'goal card');
   const keys = element('div', 'keys card', 'WASD to move, drag to look, scroll to zoom, Shift to walk, Space to jump, Esc for menu');
   const prompt = element('div', 'prompt card');
@@ -47,7 +47,8 @@ export async function create({ root }) {
         start.addEventListener('click', () => { title.hidden = true; resolve(); }, { once: true });
       });
     },
-    showSkip(visible) { skip.hidden = !visible; },
+    /** `held` is how far the skip key is held down, 0 to 1, or null when there is nothing to skip. */
+    showSkip(held) { skip.hidden = held === null; },
     showHud(visible) { goal.hidden = !visible || !goal.textContent; },
     showControls(visible) { keys.hidden = !visible; },
     setGoal(text) { setText(goal, text); },

@@ -49,8 +49,18 @@ export class View {
     this.resize();
   }
 
+  /** A stage with its own `render` and `resize` draws the whole picture itself. */
+  setStage(stage) {
+    this.ownDrawing = stage.render ? stage : null;
+    this.resize();
+  }
+
   resize() {
     const ratio = Math.min(devicePixelRatio, this.quality.pixelRatio);
+    if (this.ownDrawing) {
+      this.ownDrawing.resize(innerWidth, innerHeight, ratio, this.scale);
+      return;
+    }
     const width = Math.max(1, Math.round(innerWidth * ratio));
     const height = Math.max(1, Math.round(innerHeight * ratio));
     this.renderer.setSize(width, height, false);
@@ -60,7 +70,12 @@ export class View {
   }
 
   /** `fade` is 0 for a clear picture and 1 for fully covered by the fade color. */
-  render({ scene, camera }, look, time, fade) {
+  render(stage, look, time, fade) {
+    if (stage.render) {
+      stage.render(1 - fade);
+      return;
+    }
+    const { scene, camera } = stage;
     const { renderer, target } = this;
     if (camera.aspect !== this.aspect) {
       camera.aspect = this.aspect;

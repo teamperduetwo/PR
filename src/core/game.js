@@ -1,6 +1,6 @@
 import { profiles } from '../craft/camera/profiles.js';
 import { View } from '../render/view.js';
-import { createPiece, registry } from '../pieces/registry.js';
+import { createPiece, prefetchPiece, registry } from '../pieces/registry.js';
 import { VillageStage } from '../stages/village.js';
 import { AssetStore } from './assets.js';
 import { Audio } from './audio.js';
@@ -12,10 +12,13 @@ import { storeSave } from '../services/save.js';
 
 const MAX_STEP = 1 / 15;
 const FADE_SECONDS = 0.6;
+const SKIP_SECONDS = 0.6; // how long to hold the key, so that nobody skips by accident
+const VILLAGE_PIECES = ['village', 'hero', 'dragon'];
 
 /**
  * The order of the opening: title, cinematic, loading screen, village.
- * The village loads while the cinematic plays, and the loading screen covers what is left.
+ * The village's files download while the cinematic plays. It is built behind the loading screen,
+ * so that the work never makes the cinematic stutter.
  *
  * Address options: ?skip goes straight to the village, ?standin=... uses stand-ins,
  * ?manual stops the clock so that game.step(seconds) moves it, ?debug shows frame details.
@@ -69,21 +72,21 @@ export class Game {
     await this.ui.title();
     this.audio.unlock();
 
-    const progress = new Progress();
-    const village = this.#loadVillage(progress);
-    village.catch(ignore); // reported when it is awaited below
+    VILLAGE_PIECES.forEach((name) => prefetchPiece(name, this.context.store));
     await this.#playCinematic(cinematic);
 
     const loading = await createPiece('loading', this.context, ignore);
+    cinematic.leave?.();
     await this.#fadeTo(1);
-    if (loading.scene) {
+    this.loading = loading;
+    this.progress = new Progress();
+    await loading.show();
+    if (loading.scene || loading.render) {
       this.setStage(loading, profiles.loading);
       this.fadeTarget = 0;
+      await this.#until(() => this.fade === 0);
     }
-    this.loading = loading;
-    this.progress = progress;
-    await loading.show();
-    await this.#enterVillage(village);
+    await this.#enterVillage(this.#loadVillage(this.progress));
     cinematic.dispose();
   }
 
@@ -91,6 +94,7 @@ export class Game {
   setStage(stage, profile) {
     this.stage = stage;
     this.look = profile ? { ...profile, ...stage.look } : stage.look;
+    this.view.setStage(stage);
   }
 
   /** Moves the game forward and draws one frame. */
@@ -105,16 +109,16 @@ export class Game {
       if (this.loading && this.stage !== this.loading) this.loading.update(dt, this.time);
     }
     if (this.stage) this.view.render(this.stage, this.look, this.time, this.fade);
-    this.onStep?.();
+    this.onStep?.(dt);
   }
 
   /** Resolves when a condition checked after each frame becomes true. */
   #until(condition) {
     return new Promise((resolve) => {
       const previous = this.onStep;
-      this.onStep = () => {
-        previous?.();
-        if (!condition()) return;
+      this.onStep = (dt) => {
+        previous?.(dt);
+        if (!condition(dt)) return;
         this.onStep = previous;
         resolve();
       };
@@ -128,21 +132,24 @@ export class Game {
 
   async #playCinematic(cinematic) {
     cinematic.play();
-    this.ui.showSkip(true);
-    const skip = () => cinematic.skip();
-    const stop = ['Space', 'Enter'].map((code) => this.input.onPress(code, skip));
-    await this.#until(() => cinematic.finished);
-    stop.forEach((off) => off());
-    this.ui.showSkip(false);
+    this.ui.showSkip(0);
+    let held = 0;
+    await this.#until((dt) => {
+      const before = held;
+      held = Math.max(0, held + (this.input.held.has('Space') ? dt : -2 * dt));
+      if (held !== before) this.ui.showSkip(Math.min(1, held / SKIP_SECONDS));
+      if (held >= SKIP_SECONDS) cinematic.skip();
+      return cinematic.finished;
+    });
+    this.ui.showSkip(null);
   }
 
   /** Loads the pieces of the village side by side and prepares them for drawing. */
   async #loadVillage(progress) {
-    const names = ['village', 'hero', 'dragon'];
-    const setters = names.map((name) => progress.add(name, registry[name].weight));
+    const setters = VILLAGE_PIECES.map((name) => progress.add(name, registry[name].weight));
     const prepared = progress.add('prepare', 2);
     const [world, hero, dragons] = await Promise.all(
-      names.map((name, i) => createPiece(name, this.context, setters[i])),
+      VILLAGE_PIECES.map((name, i) => createPiece(name, this.context, setters[i])),
     );
     return { world, hero, dragons, prepared };
   }
