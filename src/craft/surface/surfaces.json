@@ -1,282 +1,282 @@
 {
  "timber-planks": {
   "metres": 2.0,
-  "depth": 0.03,
+  "depth": 0.026,
   "tint": false,
   "mean": [
-   0.208,
-   0.132,
-   0.077
+   0.264,
+   0.12,
+   0.051
   ]
  },
  "timber-beam": {
   "metres": 2.0,
-  "depth": 0.035,
+  "depth": 0.016,
   "tint": false,
   "mean": [
-   0.179,
-   0.096,
-   0.048
+   0.286,
+   0.125,
+   0.051
   ]
  },
  "cut-wood": {
   "metres": 0.6,
-  "depth": 0.06,
+  "depth": 0.012,
   "tint": false,
   "mean": [
-   0.34,
-   0.206,
-   0.099
+   0.555,
+   0.412,
+   0.202
   ]
  },
  "bark": {
   "metres": 1.5,
-  "depth": 0.075,
+  "depth": 0.034,
   "tint": false,
   "mean": [
-   0.143,
-   0.093,
-   0.062
+   0.235,
+   0.131,
+   0.071
   ]
  },
  "thatch": {
   "metres": 1.2,
-  "depth": 0.09,
+  "depth": 0.034,
   "tint": false,
   "mean": [
-   0.287,
-   0.204,
-   0.101
+   0.649,
+   0.409,
+   0.096
   ]
  },
  "shingles": {
   "metres": 1.2,
-  "depth": 0.05,
+  "depth": 0.035,
   "tint": false,
   "mean": [
-   0.18,
-   0.126,
-   0.091
+   0.261,
+   0.146,
+   0.07
   ]
  },
  "stone-wall": {
   "metres": 2.0,
-  "depth": 0.12,
+  "depth": 0.085,
   "tint": false,
   "mean": [
-   0.163,
-   0.156,
-   0.139
+   0.382,
+   0.366,
+   0.34
   ]
  },
  "rock": {
   "metres": 3.0,
-  "depth": 0.26,
+  "depth": 0.14,
   "tint": false,
   "mean": [
-   0.202,
-   0.187,
-   0.165
+   0.375,
+   0.361,
+   0.337
   ]
  },
  "daub": {
   "metres": 2.0,
-  "depth": 0.025,
+  "depth": 0.012,
   "tint": false,
   "mean": [
-   0.643,
-   0.547,
-   0.364
+   0.799,
+   0.644,
+   0.36
   ]
  },
  "meadow-soil": {
   "metres": 2.0,
-  "depth": 0.07,
+  "depth": 0.04,
   "tint": false,
   "mean": [
-   0.114,
-   0.061,
-   0.036
+   0.286,
+   0.137,
+   0.053
   ]
  },
  "ploughed-soil": {
   "metres": 2.0,
-  "depth": 0.16,
+  "depth": 0.13,
   "tint": false,
   "mean": [
-   0.079,
-   0.038,
-   0.024
+   0.236,
+   0.097,
+   0.04
   ]
  },
  "packed-path": {
   "metres": 2.0,
-  "depth": 0.045,
+  "depth": 0.022,
   "tint": false,
   "mean": [
-   0.353,
-   0.227,
-   0.126
+   0.67,
+   0.46,
+   0.238
   ]
  },
  "gravel": {
   "metres": 1.5,
-  "depth": 0.09,
+  "depth": 0.045,
   "tint": false,
   "mean": [
-   0.208,
-   0.189,
-   0.163
+   0.416,
+   0.341,
+   0.244
   ]
  },
  "forest-floor": {
   "metres": 2.0,
-  "depth": 0.06,
+  "depth": 0.03,
   "tint": false,
   "mean": [
-   0.145,
-   0.09,
-   0.035
+   0.225,
+   0.137,
+   0.039
   ]
  },
  "turf": {
   "metres": 1.5,
-  "depth": 0.07,
+  "depth": 0.035,
   "tint": false,
   "mean": [
-   0.171,
-   0.182,
-   0.065
+   0.204,
+   0.352,
+   0.042
   ]
  },
  "wool": {
   "metres": 0.3,
-  "depth": 0.0022,
+  "depth": 0.00045,
   "tint": true,
   "mean": [
-   0.568,
-   0.506,
-   0.431
+   0.712,
+   0.634,
+   0.501
   ]
  },
  "linen": {
   "metres": 0.24,
-  "depth": 0.0018,
+  "depth": 0.0003,
   "tint": true,
   "mean": [
-   0.613,
-   0.547,
-   0.416
+   0.805,
+   0.738,
+   0.572
   ]
  },
  "woven-band": {
   "metres": 0.24,
-  "depth": 0.004,
+  "depth": 0.0024,
   "tint": false,
   "mean": [
-   0.244,
-   0.166,
-   0.119
+   0.52,
+   0.224,
+   0.091
   ]
  },
  "leather": {
   "metres": 0.5,
-  "depth": 0.003,
+  "depth": 0.002,
   "tint": false,
   "mean": [
-   0.153,
-   0.08,
-   0.045
+   0.274,
+   0.103,
+   0.039
   ]
  },
  "fur": {
   "metres": 0.5,
-  "depth": 0.008,
+  "depth": 0.005,
   "tint": true,
   "mean": [
-   0.698,
-   0.624,
-   0.515
+   0.7,
+   0.614,
+   0.484
   ]
  },
  "iron": {
   "metres": 0.5,
-  "depth": 0.003,
+  "depth": 0.0024,
   "tint": false,
   "mean": [
-   0.225,
-   0.229,
-   0.238
+   0.224,
+   0.211,
+   0.201
   ]
  },
  "bronze": {
   "metres": 0.5,
-  "depth": 0.0026,
+  "depth": 0.0018,
   "tint": false,
   "mean": [
-   0.345,
-   0.203,
-   0.084
+   0.508,
+   0.247,
+   0.064
   ]
  },
  "skin": {
   "metres": 0.4,
-  "depth": 0.0012,
+  "depth": 0.0004,
   "tint": true,
   "mean": [
-   0.8,
-   0.649,
-   0.548
+   0.808,
+   0.667,
+   0.512
   ]
  },
  "hair": {
   "metres": 0.3,
-  "depth": 0.01,
+  "depth": 0.004,
   "tint": true,
   "mean": [
-   0.512,
-   0.45,
-   0.368
+   0.53,
+   0.452,
+   0.349
   ]
  },
  "horn": {
   "metres": 0.5,
-  "depth": 0.008,
+  "depth": 0.005,
   "tint": true,
   "mean": [
-   0.571,
-   0.496,
-   0.375
+   0.702,
+   0.574,
+   0.372
   ]
  },
  "hide": {
   "metres": 0.8,
-  "depth": 0.018,
+  "depth": 0.009,
   "tint": true,
   "mean": [
-   0.511,
-   0.477,
-   0.442
+   0.542,
+   0.5,
+   0.434
   ]
  },
  "membrane": {
   "metres": 1.0,
-  "depth": 0.01,
+  "depth": 0.007,
   "tint": true,
   "mean": [
-   0.692,
-   0.58,
-   0.509
+   0.756,
+   0.599,
+   0.47
   ]
  },
  "carved-band": {
   "metres": 1.0,
-  "depth": 0.03,
+  "depth": 0.016,
   "tint": false,
   "mean": [
-   0.195,
-   0.095,
-   0.046
+   0.206,
+   0.091,
+   0.04
   ]
  }
 }

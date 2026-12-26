@@ -188,7 +188,7 @@ void surfSample( vec3 viewPosition ) {
 	float surfMarkings( vec3 p, vec3 n ) {
 		float size = surfPattern.y;
 		vec3 q = p / size + surfPattern.w * 7.3;
-		float ragged = surfNoise( q * 2.3 ) * 0.6 + surfNoise( q * 6.1 ) * 0.28;
+		float ragged = surfNoise( q * 1.8 ) * 0.78 + surfNoise( q * 4.0 ) * 0.10;
 		float mark = 0.0;
 		if ( surfPattern.x < 1.5 ) {
 			float band = sin( q.z * 6.2832 + ragged * 2.6 + abs( p.x ) / size * 1.4 );
@@ -242,24 +242,24 @@ const FRAGMENT_NORMAL = /* glsl */ `
 	normal = normalize( normal + surfTilt );
 	#if defined( SURF_MOSS ) || defined( SURF_DAMP )
 		float up = dot( smoothNormal, normalize( vSurfUp ) );
-		float grit = surfNoise( vSurfWorld * 9.0 ) * 0.6 + surfNoise( vSurfWorld * 27.0 ) * 0.4;
+		float grit = surfNoise( vSurfWorld * 3.6 ) * 0.75 + surfNoise( vSurfWorld * 8.0 ) * 0.25;
 	#endif
 	#ifdef SURF_MOSS
 		// Settles on tops and in gaps first, and climbs over the high parts as it grows.
 		float patchy = surfNoise( vSurfWorld * 1.7 + 5.0 ) * 0.65 + surfNoise( vSurfWorld * 4.3 ) * 0.35;
 		float moss = surfMoss * 1.5 - 0.95 + up * 0.55 + ( patchy - 0.5 ) * 1.1 + ( 0.55 - surfHeight ) * 0.85 + ( grit - 0.5 ) * 0.35;
 		moss = smoothstep( 0.0, 0.28, moss );
-		vec3 mossy = mix( vec3( 0.050, 0.078, 0.016 ), vec3( 0.230, 0.255, 0.050 ), grit * 0.75 + patchy * 0.35 );
+		vec3 mossy = mix( vec3( 0.105, 0.190, 0.028 ), vec3( 0.300, 0.400, 0.062 ), grit * 0.75 + patchy * 0.35 );
 		diffuseColor.rgb = mix( diffuseColor.rgb, mossy, moss * 0.92 );
 		surfRough = mix( surfRough, 1.0, moss );
-		vec3 lumps = vec3( surfNoise( vSurfWorld * 34.0 ), surfNoise( vSurfWorld * 34.0 + 9.0 ), surfNoise( vSurfWorld * 34.0 + 21.0 ) ) - 0.5;
-		normal = normalize( mix( normal, smoothNormal + ( viewMatrix * vec4( lumps, 0.0 ) ).xyz * 0.9, moss * 0.8 ) );
+		vec3 lumps = vec3( surfNoise( vSurfWorld * 11.0 ), surfNoise( vSurfWorld * 11.0 + 9.0 ), surfNoise( vSurfWorld * 11.0 + 21.0 ) ) - 0.5;
+		normal = normalize( mix( normal, smoothNormal + ( viewMatrix * vec4( lumps, 0.0 ) ).xyz * 0.45, moss * 0.8 ) );
 		metalnessFactor *= 1.0 - moss;
 	#endif
 	#ifdef SURF_DAMP
 		// Rising damp and splashed mud near the ground: surfDamp is ( ground height, reach ).
 		float wet = 1.0 - smoothstep( 0.0, 1.0, ( vSurfWorld.y - surfDamp.x ) / surfDamp.y + ( grit - 0.5 ) * 0.9 );
-		diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.42, 0.36, 0.30 ), wet * 0.85 );
+		diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.62, 0.55, 0.48 ), wet * 0.70 );
 		surfRough = mix( surfRough, surfRough * 0.72, wet );
 	#endif
 	#ifdef SURF_HIDE
@@ -331,7 +331,7 @@ void surfIndirect( const in vec3 irradiance, const in vec3 geometryPosition, con
 const FRAGMENT_OCCLUSION = /* glsl */ `
 #include <aomap_fragment>
 {
-	float open = mix( 1.0, smoothstep( -0.15, 0.62, surfHeight ), 0.55 * min( surfRelief, 1.0 ) );
+	float open = mix( 1.0, smoothstep( -0.15, 0.62, surfHeight ), 0.40 * min( surfRelief, 1.0 ) );
 	reflectedLight.indirectDiffuse *= open;
 	reflectedLight.indirectSpecular *= open;
 	reflectedLight.directSpecular *= mix( 1.0, open, 0.7 );
