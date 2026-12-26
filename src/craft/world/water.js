@@ -1,4 +1,4 @@
-// Rivers and lakes: clear shallows, coloured depths, moving ripples, reflected trees and soft foam.
+// Rivers and lakes, drawn: three bands of depth, moving ripples, reflected banks and crisp foam lines.
 import * as THREE from 'three';
 import { patch } from './shared.js';
 
@@ -44,18 +44,16 @@ export function createWater({ rivers = [], lakes = [] }, shared) {
       float calm = smoothstep(130.0, 12.0, distance(cameraPosition, vWPos)), gst = gustAt(p);
       wN = normalize(vec3(-rp.x * (0.20 + 0.32 * gst), 1.0, -rp.y * (0.20 + 0.32 * gst)) * vec3(mix(0.25, 1.0, calm), 1.0, mix(0.25, 1.0, calm)));
       vec3 vDir = normalize(cameraPosition - vWPos);
-      float path = wDepth / max(0.25, vDir.y) ;
-      vec3 absorb = exp(-vec3(1.15, 0.42, 0.50) * max(0.0, path) * 0.85);
-      float bed = texture2D(uNoise, (p + wN.xz * wDepth * 1.6) * 0.42).a;
-      vec3 silt = mix(vec3(0.30, 0.255, 0.17), vec3(0.105, 0.088, 0.058), smoothstep(0.15, 0.6, bed));
-      // Light that ripples gather on the bed in the shallows.
-      float caus = pow(1.0 - abs(mix(texture2D(uNoise, o0 * 0.06 + 0.2).g, texture2D(uNoise, o1 * 0.06 + 0.2).g, mixP) - 0.5) * 2.0, 9.0) * smoothstep(0.05, 0.35, wDepth) * exp(-wDepth * 1.2);
-      vec3 body = vec3(0.018, 0.078, 0.112);
-      diffuseColor.rgb = mix(body, silt * (0.8 + caus * 1.5), absorb);
+      // Depth falls in three bands: shallows, channel, deep.
+      float deep = wDepth + (texture2D(uNoise, p * 0.05).g - 0.5) * 0.35;
+      vec3 bands = mix(vec3(0.150, 0.235, 0.190), vec3(0.040, 0.150, 0.150), smoothstep(0.32, 0.38, deep));
+      bands = mix(bands, vec3(0.014, 0.078, 0.096), smoothstep(0.86, 0.94, deep));
+      diffuseColor.rgb = bands;
       // Foam gathers where the water thins out.
       float fn = mix(texture2D(uNoise, o0 * 0.11).g, texture2D(uNoise, o1 * 0.11).g, mixP);
-      float line = smoothstep(0.17, 0.02, wDepth + (fn - 0.5) * 0.14) * smoothstep(0.40, 0.62, fn);
-      float streak = smoothstep(0.70, 0.80, texture2D(uNoise, vec2(dot(o0, vec2(-vFlow.y, vFlow.x)) * 0.16, dot(o0, vFlow.xy) * 0.025)).g) * 0.16 * (1.0 - mixP) * smoothstep(0.9, 0.3, wDepth);
+      float lap = wDepth + (fn - 0.5) * 0.12 + sin(uTime * 0.7 + p.x * 0.3) * 0.015;
+      float line = max(smoothstep(0.075, 0.060, lap), smoothstep(0.018, 0.010, abs(lap - 0.17)) * step(0.45, fn));
+      float streak = smoothstep(0.735, 0.75, texture2D(uNoise, vec2(dot(o0, vec2(-vFlow.y, vFlow.x)) * 0.16, dot(o0, vFlow.xy) * 0.025)).g) * 0.55 * smoothstep(0.75, 0.45, mixP);
       float foam = clamp(line * 0.85 + streak, 0.0, 1.0);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.80, 0.75), foam);
       diffuseColor.a = smoothstep(0.0, 0.13, wDepth);`,
@@ -80,7 +78,7 @@ export function createWater({ rivers = [], lakes = [] }, shared) {
         }
         vec3 q = vWPos + rd * t;
         vec3 bank = mix(meadowTint(q.xz, 0.45) * 0.62, vec3(0.045, 0.082, 0.020) * (0.6 + 0.9 * texture2D(uNoise, vec2(q.x + q.z, q.y * 2.0) * 0.03).g), gHit);
-        radiance = mix(radiance, bank * 1.15, hit * 0.92);
+        radiance = mix(radiance, bank * 1.15, smoothstep(0.3, 0.5, hit) * 0.8);
         radiance *= 1.0 - foam;
       }`);
   };
