@@ -73,6 +73,7 @@ export class VillageStage {
   }
 
   enter() {
+    this.active = true;
     this.input.enabled = true;
     if (!this.world.isStandIn) this.follow.arrive(ARRIVAL.village);
     this.ui.showControls(!this.companion.friend);
@@ -98,6 +99,7 @@ export class VillageStage {
   }
 
   leave() {
+    this.active = false;
     this.input.enabled = false;
     this.ui.setPrompt(null);
     this.ui.showControls(false);
@@ -147,7 +149,7 @@ export class VillageStage {
   }
 
   #interact() {
-    if (!this.input.enabled || !this.#canGreet()) return;
+    if (!this.active || !this.input.enabled || !this.#canGreet()) return;
     this.companion.greet();
     this.ui.showControls(false); // whoever gets here knows how to move, and the notice needs the room
     this.save.dragons.push({ species: 'harrowhorn' });

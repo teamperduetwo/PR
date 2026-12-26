@@ -1,6 +1,7 @@
 import { profiles } from '../craft/camera/profiles.js';
 import { View } from '../render/view.js';
 import { createPiece, prefetchPiece, registry } from '../pieces/registry.js';
+import { openDoor } from '../battle/door.js';
 import { VillageStage } from '../stages/village.js';
 import { AssetStore } from './assets.js';
 import { Audio } from './audio.js';
@@ -62,6 +63,10 @@ export class Game {
     this.ui.onSettings((settings) => this.#applySettings(settings));
     this.input.onPress('Escape', () => this.#toggleMenu());
 
+    if (this.options.has('battle')) {
+      await this.enterBattle();
+      return;
+    }
     if (this.options.has('skip')) {
       const progress = new Progress();
       const showProgress = setInterval(() => this.ui.setOpening(progress.value), 100);
@@ -193,17 +198,68 @@ export class Game {
       this.loading.dispose();
       this.loading = null;
     }
-    this.setStage(stage);
     this.village = stage;
+    this.door = openDoor(this.uiRoot, () => this.enterBattle());
+    await this.changeStage(stage);
+  }
+
+  /** Fades from the stage on screen to another one that is ready to be drawn. */
+  async changeStage(stage) {
+    if (this.stage) {
+      if (this.stage.leave) await this.#fadeTo(1);
+      this.stage.leave?.();
+    }
+    const inVillage = stage === this.village;
+    this.setStage(stage);
     this.governor.reset();
-    this.fadeTarget = 0;
     this.ui.closeTitle();
-    this.ui.showHud(true);
+    this.ui.showHud(inVillage);
+    if (this.door) this.door.hidden = !inVillage;
     stage.enter();
+    this.fadeTarget = 0;
+  }
+
+  /** The battle's code is only downloaded when someone first goes there. */
+  async enterBattle() {
+    if (this.changing) return;
+    this.changing = true;
+    try {
+      const { BattleStage } = await import('../stages/battle.js');
+      if (this.stage) {
+        this.input.enabled = false;
+        await this.#fadeTo(1);
+      }
+      const stage = await BattleStage.create({
+        context: this.context,
+        look: profiles.battle,
+        input: this.input,
+        ui: this.ui,
+        save: this.save,
+        onSave: () => storeSave(this.save),
+        onLeave: () => this.#leaveBattle(),
+      });
+      await this.changeStage(stage);
+    } finally {
+      this.changing = false;
+    }
+  }
+
+  async #leaveBattle() {
+    if (this.changing) return;
+    this.changing = true;
+    try {
+      if (this.village) await this.changeStage(this.village);
+      else {
+        await this.#fadeTo(1);
+        await this.#enterVillage(this.#loadVillage(new Progress()));
+      }
+    } finally {
+      this.changing = false;
+    }
   }
 
   #toggleMenu() {
-    if (!this.village) return;
+    if (!this.stage?.enter) return;
     this.paused = !this.paused;
     this.input.enabled = !this.paused;
     this.ui.menu(this.paused ? {

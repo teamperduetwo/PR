@@ -23,4 +23,5 @@ export const profiles = {
   cinematic: { ...base },
   loading: { ...base },
   village: { ...base },
+  battle: { ...base, saturation: base.saturation * 0.92 },
 };

@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "node --test \"tests/unit/*.test.js\"",
     "smoke": "vite build && node tests/smoke.mjs",
+    "battle": "vite build && node tests/battle.mjs",
     "arrival": "vite build && node tests/arrival.mjs",
     "film": "vite build && node tests/film.mjs",
     "interface": "vite build && node tests/interface.mjs",

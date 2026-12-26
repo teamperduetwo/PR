@@ -27,13 +27,14 @@ because they are part of that look. Other teams' systems come in where they pass
     npm run dev                       # play it locally
     npm test                          # rules and movement
     npm run smoke                     # plays the opening in a real browser with stand-ins
+    npm run battle                    # a lesson and a ranked match of clan battles
     npm run interface                 # pictures of the interface over the village
     npm run film                      # pictures of the opening, from title to village
     npm run arrival                   # the first view beside the approved picture
     npm run look                      # pictures of the finished pieces in tests/output/ (slow)
     node tools/camera/views.mjs       # the views along a new player's path, after a build
 
-Useful addresses: `?skip` (straight to the village), `?debug` (frame rate, draw calls),
+Useful addresses: `?skip` (straight to the village), `?battle` (straight to clan battles), `?debug` (frame rate, draw calls),
 `?standin=village,hero` or `?standin=all` (simple stand-ins), `?craft=light,world` (only those teams'
 work), `?manual` (the clock stops; `game.step(0.1)` in the console moves it).
 
@@ -45,6 +46,7 @@ work), `?manual` (the clock stops; `game.step(0.1)` in the console moves it).
 | `src/craft/<team>/` | one folder for each craft team | that team only |
 | `src/stages/` | one file for each place or mode the player can be in | the game thread |
 | `src/play/` | movement and behaviour shared by stages | the game thread |
+| `src/battle/` | clan battles: `rules/` are plain data and functions, `view/` draws them. See [BATTLE.md](BATTLE.md) | the battle thread |
 | `src/render/` | drawing, bloom, quality levels, automatic resolution | Optimization |
 | `src/services/` | saves now; accounts, matches and purchases later | the game thread |
 | `src/core/` | start-up, loading, input, sound, the shared environment | the game thread |
