@@ -76,13 +76,13 @@ const bezier = (a, b, c, n) => Array.from({ length: n + 1 }, (_, i) => { const t
  * flat < 1 presses masses into plates; tints are linear colours, multiplied with the painted leaves.
  */
 export const SPECIES = {
-  oak: { height: 12.5, trunk: 0.44, crown: [0.30, 0.50], limbs: 13, puff: 0.135, flat: 0.74, card: 1.02, density: 1.25, wander: 0.10, bark: 0, tints: [[0.115, 0.215, 0.030], [0.185, 0.275, 0.036]], variants: 2, radius: 0.5 },
-  birch: { height: 13.5, trunk: 0.155, crown: [0.26, 0.215], limbs: 15, puff: 0.070, flat: 1.15, card: 0.85, density: 1.0, wander: 0.05, bark: 1, tints: [[0.235, 0.345, 0.045], [0.38, 0.40, 0.058]], variants: 2, radius: 0.22, droop: 0.05 },
-  rowan: { height: 7, trunk: 0.13, crown: [0.30, 0.38], limbs: 9, puff: 0.135, flat: 0.8, card: 0.8, density: 1.2, wander: 0.09, bark: 2, stems: 2, tints: [[0.17, 0.27, 0.036], [0.27, 0.32, 0.045]], variants: 1, radius: 0.25 },
-  pine: { height: 15.5, trunk: 0.27, crown: [0.56, 0.255], limbs: 11, puff: 0.080, flat: 0.52, card: 0.95, density: 1.25, wander: 0.055, bark: 3, tints: [[0.125, 0.225, 0.072], [0.185, 0.285, 0.080]], variants: 1, radius: 0.32 },
-  spruce: { height: 17, trunk: 0.25, conifer: true, spread: 0.200, whorls: 31, bark: 4, tints: [[0.070, 0.148, 0.048], [0.112, 0.195, 0.052]], variants: 2, radius: 0.3 },
-  hazel: { height: 3.0, trunk: 0.05, crown: [0.02, 0.62], limbs: 9, puff: 0.27, flat: 0.86, card: 0.62, density: 1.2, wander: 0.1, bark: 2, stems: 4, shrub: true, tints: [[0.13, 0.235, 0.032], [0.205, 0.295, 0.040]], variants: 1, radius: 0.9 },
-  juniper: { height: 2.2, trunk: 0.05, crown: [0.0, 0.42], limbs: 8, puff: 0.24, flat: 1.25, card: 0.62, density: 1.2, wander: 0.05, bark: 2, stems: 2, shrub: true, tints: [[0.075, 0.135, 0.060], [0.10, 0.165, 0.062]], variants: 1, radius: 0.6 },
+  oak: { height: 12.5, trunk: 0.44, crown: [0.30, 0.50], limbs: 13, puff: 0.135, flat: 0.74, card: 1.02, density: 1.25, wander: 0.10, bark: 0, tints: [[0.058, 0.128, 0.022], [0.112, 0.188, 0.028]], variants: 2, radius: 0.5 },
+  birch: { height: 13.5, trunk: 0.155, crown: [0.26, 0.215], limbs: 15, puff: 0.070, flat: 1.15, card: 0.85, density: 1.0, wander: 0.05, bark: 1, tints: [[0.140, 0.195, 0.028], [0.265, 0.245, 0.034]], variants: 2, radius: 0.22, droop: 0.05 },
+  rowan: { height: 7, trunk: 0.13, crown: [0.30, 0.38], limbs: 9, puff: 0.135, flat: 0.8, card: 0.8, density: 1.2, wander: 0.09, bark: 2, stems: 2, tints: [[0.095, 0.155, 0.026], [0.170, 0.200, 0.030]], variants: 1, radius: 0.25 },
+  pine: { height: 15.5, trunk: 0.27, crown: [0.56, 0.255], limbs: 11, puff: 0.080, flat: 0.52, card: 0.95, density: 1.25, wander: 0.055, bark: 3, tints: [[0.052, 0.110, 0.040], [0.086, 0.150, 0.046]], variants: 1, radius: 0.32 },
+  spruce: { height: 17, trunk: 0.25, conifer: true, spread: 0.215, whorls: 34, bark: 4, tints: [[0.034, 0.088, 0.034], [0.060, 0.120, 0.038]], variants: 2, radius: 0.3 },
+  hazel: { height: 3.0, trunk: 0.05, crown: [0.0, 0.62], limbs: 8, puff: 0.23, flat: 0.86, card: 0.62, density: 1.2, wander: 0.1, bark: 2, stems: 4, shrub: true, tints: [[0.064, 0.135, 0.022], [0.115, 0.185, 0.028]], variants: 1, radius: 0.9 },
+  juniper: { height: 2.2, trunk: 0.05, crown: [0.0, 0.42], limbs: 8, puff: 0.24, flat: 1.25, card: 0.62, density: 1.2, wander: 0.05, bark: 2, stems: 2, shrub: true, tints: [[0.044, 0.092, 0.044], [0.062, 0.112, 0.046]], variants: 1, radius: 0.6 },
 };
 
 function growBroadleaf(sp, cell, r) {
@@ -135,8 +135,8 @@ function growBroadleaf(sp, cell, r) {
       for (const o of puffs) if (o !== puff) { const d = Math.hypot(pos.x - o.c.x, (pos.y - o.c.y) / sp.flat, pos.z - o.c.z) / o.r; buried = Math.max(buried, 1 - d); }
       if (buried > 0.42) continue;
       const hull = V((pos.x - heart.x) / R, (pos.y - heart.y) / half, (pos.z - heart.z) / R), reach = clamp(hull.length());
-      const normal = dir.clone().multiplyScalar(0.62).add(hull.normalize().multiplyScalar(0.55)).add(V(0, 0.16, 0)).normalize();
-      const ao = clamp((0.62 + 0.38 * reach) * lerp(0.56, 1.0, clamp(y * 0.5 + 0.62)) * (1 - buried * 0.8), 0.40, 1);
+      const normal = dir.clone().multiplyScalar(0.80).add(hull.normalize().multiplyScalar(0.38)).add(V(0, 0.16, 0)).normalize();
+      const ao = clamp((0.62 + 0.38 * reach) * lerp(0.40, 1.0, clamp(y * 0.55 + 0.58)) * (1 - buried * 0.8), 0.30, 1);
       const size = sp.card * (0.78 + r() * 0.42), hue = r();
       leaves.card(pos, normal, size, r() * 6.28, ao, hue);
       if (total++ % 3 === 0) far.card(pos, normal, size * 1.62, r() * 6.28, ao, hue);
@@ -159,12 +159,14 @@ function growConifer(sp, cell, r) {
       const skirt = w % 3 === 0 ? 1.12 : w % 3 === 1 ? 0.92 : 0.80;
       for (let k = 0; k < arms; k++) {
         const a = (k + (w % 2) * 0.5 + (R() - 0.5) * 0.5) / arms * 6.283, len = (Math.pow(1 - t, 0.80) * sp.spread * H * skirt + 0.32) * (0.82 + R() * 0.32);
-        const out = V(Math.cos(a), 0, Math.sin(a)), across = V(-out.z, 0, out.x), o = at(t), fall = lerp(-0.62, 0.42, Math.pow(t, 1.7)) + (R() - 0.5) * 0.12;
-        const pts = [0, 0.38, 0.74, 1].filter((_, q) => !level || q !== 2).map((s) => o.clone().addScaledVector(out, len * s).add(V(0, len * (fall * s + 0.24 * s * s - 0.05 * Math.sin(s * 3.1)), 0)));
+        const out = V(Math.cos(a), 0, Math.sin(a)), across = V(-out.z, 0, out.x), o = at(t), fall = lerp(-0.62, 0.22, Math.pow(t, 2.2)) + (R() - 0.5) * 0.12;
+        const pts = [0, 0.38, 0.74, 1].filter((_, q) => !level || q !== 2).map((s) => o.clone().addScaledVector(out, len * s).add(V(0, len * (fall * s + 0.30 * s * s - 0.05 * Math.sin(s * 3.1)), 0)));
         const ao = lerp(0.72, 1, t) * (0.86 + R() * 0.14), hue = R(), width = len * (level ? 1.05 : 0.92) * lerp(1, 1.25, t);
         leaves.strip(pts, across.clone().add(V(0, (R() - 0.5) * 0.5, 0)).normalize(), width, out.clone().multiplyScalar(0.72).add(V(0, 0.72, 0)).normalize(), ao, hue);
         // Hanging twigs under the branch give it body from the side.
-        if (!level || k % 2) leaves.strip(pts.map((q, i) => q.clone().add(V(0, -width * 0.12 * (i > 0), 0))), V(across.x * 0.25, 1, across.z * 0.25).normalize(), width * 0.55, out.clone().add(V(0, 0.25, 0)).normalize(), ao * 0.8, hue);
+        if (!level || k % 2) leaves.strip(pts.map((q, i) => q.clone().add(V(0, -width * 0.20 * (i > 0), 0))), V(across.x * 0.45, 1, across.z * 0.45).normalize(), width * 0.78, out.clone().add(V(0, 0.25, 0)).normalize(), ao * 0.8, hue);
+        // Shaded needles close to the trunk, so no bare stem shows between the layers.
+        if (k % 2 === w % 2) leaves.card(o.clone().addScaledVector(out, len * 0.30).add(V(0, len * fall * 0.30 - 0.12, 0)), out.clone().add(V(0, 0.4, 0)).normalize(), Math.min(1.5, len * 0.85) * (level ? 1.5 : 1), R() * 6.28, ao * 0.42, hue);
       }
     }
     leaves.card(at(0.985), V(0, 1, 0), 0.7, 0.8, 1, 0.5);

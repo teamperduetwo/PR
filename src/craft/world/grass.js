@@ -27,7 +27,7 @@ function grassMaterial(shared, uniforms) {
       vec4 tuft = textureLod(uNoise, gp * 0.083, 0.0), broad = textureLod(uNoise, gp * 0.011, 0.0);
       float bare = max(max(mA.r * 1.5, mA.g * 1.6), max(mA.b * 1.25, mB.b * 1.3));
       float cover = smoothstep(0.03, 0.22, mB.r - bare * 0.75 + (tuft.g - 0.5) * 0.22);
-      float hgt = mix(0.10, 0.92, mB.r * mB.r) * (0.52 + 0.66 * tuft.g) * (0.66 + 0.62 * rnd) * (0.8 + 0.4 * broad.g);
+      float hgt = mix(0.10, 0.92, mB.r * mB.r) * (0.52 + 0.66 * tuft.g) * (0.50 + 0.78 * sqrt(rnd)) * (0.8 + 0.4 * broad.g);
       hgt *= cover * alive * (1.0 - 0.45 * mA.a) * mix(0.75, 1.0, mB.a);
       float gold = clamp(mB.g, 0.0, 1.0);
       float ang = rnd * 6.2831 + tuft.r * 5.0;
@@ -49,10 +49,10 @@ function grassMaterial(shared, uniforms) {
       float bend = length(lean); vec2 bd = lean / max(bend, 1e-3); bend = min(bend, 1.35);
       vec3 stalk = vec3(bd.x * sin(bend * t) , cos(bend * t * 0.9), bd.y * sin(bend * t)) * t * hgt;
       float grown = 1.0 / pow(max(keep * uShare, 0.008), 0.62);
-      float wid = (0.0042 + 0.0044 * fract(rnd * 31.0)) * grown * (0.65 + 0.35 * mB.r);
+      float wid = (0.0046 + 0.0050 * fract(rnd * 31.0)) * (1.0 + 0.30 * gold * mB.r) * grown * (0.65 + 0.35 * mB.r);
       // Tall dry grass carries a feathery seed head.
       float seedy = step(0.30, fract(rnd * 5.7)) * smoothstep(0.35, 0.7, gold) * smoothstep(0.45, 0.8, mB.r);
-      float prof = mix(1.0 - t * t * 0.75, 0.34 + 1.05 * smoothstep(0.66, 0.78, t) * (1.0 - 0.55 * smoothstep(0.78, 1.0, t)), seedy);
+      float prof = mix(1.0 - t * t * 0.75, 0.34 + 1.05 * smoothstep(0.68, 0.72, t) * (1.0 - 0.45 * smoothstep(0.80, 1.0, t)), seedy);
       wPos = vec3(gp.x, L.r - 0.02, gp.y) + stalk; wPos.xz += side * position.x * wid * prof * step(0.004, hgt);
       vec3 bN = normalize(vec3(-bd.x * 0.6, 1.0, -bd.y * 0.6) + vec3(side.x, 0.0, side.y) * position.x * 0.45);
       wNrm = normalize(mix(gN, bN, 0.5 - 0.35 * smoothstep(20.0, 90.0, dist)));
@@ -73,9 +73,9 @@ function grassMaterial(shared, uniforms) {
 }
 
 const FULL = 7, POWER = 1.2;
-const PRESET = { low: { density: 50, outer: 80 }, medium: { density: 85, outer: 120 }, high: { density: 150, outer: 160 } };
+const PRESET = { low: { density: 50, outer: 80 }, medium: { density: 78, outer: 120 }, high: { density: 150, outer: 160 } };
 // Three rings of the same meadow, each with a simpler blade: where it starts, tile size, blade rows.
-const RINGS = [{ from: 0, tile: 8, rows: [0, 0.38, 0.66, 0.78, 0.92] }, { from: 24, tile: 12, rows: [0, 0.68] }, { from: 58, tile: 20, rows: [0] }];
+const RINGS = [{ from: 0, tile: 8, rows: [0, 0.42, 0.70, 0.86] }, { from: 24, tile: 12, rows: [0, 0.68] }, { from: 58, tile: 20, rows: [0] }];
 
 export function createGrass(land, baked, shared, quality) {
   const { density, outer } = PRESET[quality], object = new THREE.Group();

@@ -80,8 +80,8 @@ vec3 meadowTint(vec2 p, float gold){
   float n1 = textureLod(uNoise, p * 0.0031, 0.0).r;
   float n2 = textureLod(uNoise, p * 0.017 + 0.4, 0.0).g;
   float g = smoothstep(0.22, 0.78, gold + (n1 - 0.5) * 0.35 + (n2 - 0.5) * 0.35);
-  vec3 lush = mix(vec3(0.085, 0.185, 0.022), vec3(0.205, 0.315, 0.036), n2 * 0.65 + n1 * 0.35);
-  vec3 dry = mix(vec3(0.40, 0.255, 0.042), vec3(0.60, 0.415, 0.085), n2);
+  vec3 lush = mix(vec3(0.068, 0.148, 0.020), vec3(0.158, 0.232, 0.032), n2 * 0.65 + n1 * 0.35);
+  vec3 dry = mix(vec3(0.36, 0.225, 0.046), vec3(0.52, 0.355, 0.092), n2);
   return mix(lush, dry, g);
 }
 `;

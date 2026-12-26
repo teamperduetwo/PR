@@ -2,17 +2,17 @@
 import * as THREE from 'three';
 import { createEnvironment } from '../../src/core/env.js';
 import { createNature } from '../../src/craft/world/nature.js';
-import { landFromVillage } from './land.js';
+import { landFromVillage } from '../../src/craft/world/villageLand.js';
 import * as light from '../../src/craft/light/index.js';
 
-const q = new URLSearchParams(location.search), village = await import(/* @vite-ignore */ q.get('village') || '../../src/pieces/village/world.js');
+const q = new URLSearchParams(location.search), village = await import(/* @vite-ignore */ q.get('village') || '../../src/pieces/village/valley/world.js');
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(innerWidth, innerHeight); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.85;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; document.body.append(renderer.domElement);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.15, 6000), env = createEnvironment(), focus = new THREE.Vector3();
 const t0 = performance.now(), land = landFromVillage(village);
 const nature = await createNature({ land, env, renderer, quality: q.get('quality') || 'high' }); scene.add(nature.object);
-const sun = await light.apply({ scene, env, quality: 'high', focus, camera, renderer });
+const sun = await light.apply({ scene, env, quality: 'high', focus, camera, renderer, pieces: {} });
 const views = {
   meadow: [[-6, 1.9, 118], [30, 3.5, 60]], barley: [[14, 2.0, 122], [-20, 6, 40]], river: [[50, 2.4, 40], [75, -1.2, 4]], woods: [[2, 1.8, -108], [-14, 4.5, -140]],
   oak: [[-7.5, 2.0, 122], [-7.5, 6, 100]], spruce: [[-40, 2.2, -30], [-50, 7, -50]], birch: [[42, 1.8, -8], [51, 5.5, -22]], wide: [[-84, 11, -44], [40, 0, 30]], over: [[0, 70, 170], [0, 0, 0]], grass: [[30, 0.9, 100], [18, 0.8, 90]], shore: [[60, 1.4, 26], [66, -1.2, 14]],

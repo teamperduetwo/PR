@@ -58,7 +58,7 @@ export function groundMaterial(shared, furrow = 0) {
       vec2 wd = normalize(uWind + 1e-4);
       vec2 q = vec2(dot(p, wd), dot(p, vec2(-wd.y, wd.x)));
       float strands = texture2D(uNoise, q * vec2(0.035, 0.16)).b;
-      vec4 g = paint(tint * 0.30 + vec3(0.012, 0.009, 0.004), tint * 0.62, p, 0.31, 0.5);
+      vec4 g = paint(tint * mix(0.52, 0.34, mB.r) + vec3(0.010, 0.008, 0.004), tint * mix(0.86, 0.66, mB.r), p, 0.31, 0.5);
       vec3 farGrass = tint * (0.66 + 0.24 * strands + 0.36 * gust * mB.r);
       g.rgb = mix(g.rgb, farGrass, far * smoothstep(0.02, 0.35, mB.r) + (1.0 - far) * 0.0);
       // Forest floor: needles, leaf litter and moss.
@@ -71,9 +71,9 @@ export function groundMaterial(shared, furrow = 0) {
       s.rgb *= mix(0.55, 1.18, row); s.a = mix(s.a * 0.4, 0.75 + s.a * 0.25, row);
       over(g, s, clamp(mA.g + edge * 0.5 * step(0.01, mA.g), 0.0, 1.0));
       // Packed path, paler in the middle where feet fall.
-      vec4 t = paint(vec3(0.17, 0.108, 0.056), vec3(0.36, 0.25, 0.138), p, 0.24, 0.7);
+      vec4 t = paint(vec3(0.225, 0.155, 0.088), vec3(0.345, 0.250, 0.150), p, 0.16, 0.5);
       float pebble = smoothstep(0.34, 0.16, texture2D(uNoise, p * 0.11).a) * step(0.6, texture2D(uNoise, p * 0.06).g);
-      t.rgb = mix(t.rgb, vec3(0.34, 0.30, 0.25), pebble * 0.55 * (1.0 - far)); t.rgb *= 0.78 + 0.3 * mA.r;
+      t.rgb = mix(t.rgb, vec3(0.33, 0.28, 0.21), pebble * 0.4 * (1.0 - far)); t.rgb *= 0.78 + 0.3 * mA.r;
       over(g, t, clamp(mA.r + edge * step(0.01, mA.r), 0.0, 1.0));
       // Rock on steep ground.
       vec2 rp = abs(up.x) > abs(up.z) ? vWPos.zy : vWPos.xy;
@@ -81,7 +81,7 @@ export function groundMaterial(shared, furrow = 0) {
       over(g, r, clamp(max(mB.b, smoothstep(0.70, 0.54, up.y)) + edge * 0.6 * step(0.01, mB.b), 0.0, 1.0));
       // Wet gravel and silt beside water.
       float c = texture2D(uNoise, p * 0.17).a, c2 = texture2D(uNoise, p * 0.06 + 0.2).a;
-      vec4 w = vec4(mix(vec3(0.26, 0.235, 0.20), vec3(0.075, 0.066, 0.055), smoothstep(0.18, 0.62, c)) * (0.62 + 0.6 * texture2D(uNoise, p * 0.045).b) * (1.05 - c2 * 0.3), 1.0 - c);
+      vec4 w = vec4(mix(vec3(0.26, 0.235, 0.20), vec3(0.115, 0.100, 0.080), smoothstep(0.10, 0.85, c)) * (0.62 + 0.6 * texture2D(uNoise, p * 0.045).b) * (1.05 - c2 * 0.3), 1.0 - c);
       over(g, w, clamp(mA.b * 1.3 + edge * step(0.01, mA.b), 0.0, 1.0));
       g.rgb *= mix(1.0, 0.62, smoothstep(0.55, 1.0, mA.b));
       // Shade gathered under trees.

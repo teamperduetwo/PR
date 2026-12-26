@@ -50,7 +50,7 @@ function leafMaterial(shared, atlas, tints, key) {
       vec3 leafTex = texture2D(uLeaves, vLeafUv).rgb;
       vec3 tint = mix(uTintA, uTintB, clamp(vLeaf.y * 0.45 + vLeaf.z * 0.75 - 0.1, 0.0, 1.0));
       diffuseColor.rgb = tint * leafTex * 1.75 * mix(vec3(0.62, 0.74, 0.80), vec3(1.0), vLeaf.x) * (0.45 + 0.55 * vLeaf.x);
-      gThrough = 0.75 * vLeaf.x * vLeaf.x; gThroughTint = vec3(1.25, 1.18, 0.5); gWrap = 0.42;`,
+      gThrough = 0.75 * vLeaf.x * vLeaf.x; gThroughTint = vec3(1.12, 1.12, 0.55); gWrap = 0.42;`,
   });
 }
 
@@ -170,7 +170,7 @@ function pictureMaterial(shared, pictures, models) {
       float shadeV = clamp(dot(pc, vec3(0.6)), 0.0, 1.0);
       bool isWood = pic.a > 0.74 && pic.a < 0.86 && pc.r > pc.g * 1.02;
       diffuseColor.rgb = isWood ? pc * 0.64 : pc * vTint * 1.75;
-      gThrough = isWood ? 0.0 : 0.5 * smoothstep(0.15, 0.6, shadeV); gThroughTint = vec3(1.25, 1.18, 0.5); gWrap = 0.42;`,
+      gThrough = isWood ? 0.0 : 0.5 * smoothstep(0.15, 0.6, shadeV); gThroughTint = vec3(1.12, 1.12, 0.55); gWrap = 0.42;`,
     normal: /* glsl */`
       vec3 pn = texture2D(uPicN, vP.xy).rgb * 2.0 - 1.0;
       pn = vec3(pn.x * vTurn.y + pn.z * vTurn.x, pn.y, -pn.x * vTurn.x + pn.z * vTurn.y);
