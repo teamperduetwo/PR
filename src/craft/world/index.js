@@ -41,6 +41,7 @@ export async function apply({ scene, camera, focus, env, renderer, quality, brea
   castShadows(world.object);
   const pushers = [{ position: focus, radius: 0.75 }];
   if (dragon) pushers.push({ position: dragon.object.position, radius: 1.7 });
+  pushers.push({ position: camera.position, radius: 2.2 }); // keeps tall wheat out of the lens
   const update = (dt) => { hide(); nature.setPushers(pushers); nature.update(dt, camera); };
   update(0);
   return { update, dispose() { scene.remove(nature.object); nature.dispose(); } };

@@ -105,8 +105,8 @@ export function createUndergrowth(land, baked, shared, atlases, quality) {
     const uKeep = { value: null }, material = make(shared, pic, uKeep), perTile = Math.round(o.density * k * o.tile * o.tile);
     const s = new TileScatter({ geometry: shape(), material, heightAt: land.heightAt, perTile, ...o }); uKeep.value = s.keep; rings.push(s); group.add(s.object);
   };
-  add(flowers, flowerShape, atlases.flowers, { density: 6, tile: 14, outer: 62, full: 12, power: 1.1, seed: 21, name: 'flowers', grows: (x, z) => baked.maskB(x, z, 0) > 18 });
-  add(ferns, fernShape, atlases.leaves, { density: 1.5, tile: 16, outer: 55, full: 18, power: 1.0, seed: 22, name: 'ferns', grows: (x, z) => baked.maskA(x, z, 3) > 80 });
-  add(reeds, flowerShape, atlases.flowers, { density: 13, tile: 14, outer: 75, full: 22, power: 1.0, seed: 23, name: 'reeds', grows: (x, z) => baked.maskA(x, z, 2) > 60 });
+  add(flowers, flowerShape, atlases.flowers, { density: 6, tile: 24, outer: 62, full: 12, power: 1.1, seed: 21, name: 'flowers', grows: (x, z) => baked.maskB(x, z, 0) > 18 });
+  add(ferns, fernShape, atlases.leaves, { density: 1.5, tile: 22, outer: 55, full: 18, power: 1.0, seed: 22, name: 'ferns', grows: (x, z) => baked.maskA(x, z, 3) > 80 });
+  add(reeds, flowerShape, atlases.flowers, { density: 13, tile: 22, outer: 75, full: 22, power: 1.0, seed: 23, name: 'reeds', grows: (x, z) => baked.maskA(x, z, 2) > 60 });
   return { object: group, rings };
 }

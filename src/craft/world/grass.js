@@ -75,7 +75,7 @@ function grassMaterial(shared, uniforms) {
 const FULL = 7, POWER = 1.2;
 const PRESET = { low: { density: 50, outer: 80 }, medium: { density: 78, outer: 120 }, high: { density: 150, outer: 160 } };
 // Three rings of the same meadow, each with a simpler blade: where it starts, tile size, blade rows.
-const RINGS = [{ from: 0, tile: 8, rows: [0, 0.42, 0.70, 0.86] }, { from: 24, tile: 12, rows: [0, 0.68] }, { from: 58, tile: 20, rows: [0] }];
+const RINGS = [{ from: 0, tile: 8, rows: [0, 0.42, 0.70, 0.86] }, { from: 24, tile: 16, rows: [0, 0.68] }, { from: 58, tile: 30, rows: [0] }];
 
 export function createGrass(land, baked, shared, quality) {
   const { density, outer } = PRESET[quality], object = new THREE.Group();

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { patch } from './shared.js';
 
-const CHUNK = 40, LODS = [40, 20, 10, 5];
+const CHUNK = 66, LODS = [66, 33, 16, 8];
 
 function chunkGeometry(n) {
   const pos = [], idx = [], w = n + 3; // one skirt row on every side
@@ -78,7 +78,7 @@ export function groundMaterial(shared, furrow = 0) {
       // Rock on steep ground.
       vec2 rp = abs(up.x) > abs(up.z) ? vWPos.zy : vWPos.xy;
       vec4 r = paint(vec3(0.105, 0.10, 0.098), vec3(0.34, 0.325, 0.30), mix(p, rp * vec2(0.5, 1.5), step(up.y, 0.86)), 0.10, 0.45);
-      over(g, r, clamp(max(mB.b, smoothstep(0.70, 0.54, up.y)) + edge * 0.6 * step(0.01, mB.b), 0.0, 1.0));
+      over(g, r, clamp(max(mB.b, smoothstep(0.52, 0.40, up.y)) + edge * 0.6 * step(0.01, mB.b), 0.0, 1.0));
       // Wet gravel and silt beside water.
       float c = texture2D(uNoise, p * 0.17).a, c2 = texture2D(uNoise, p * 0.06 + 0.2).a;
       vec4 w = vec4(mix(vec3(0.26, 0.235, 0.20), vec3(0.115, 0.100, 0.080), smoothstep(0.10, 0.85, c)) * (0.62 + 0.6 * texture2D(uNoise, p * 0.045).b) * (1.05 - c2 * 0.3), 1.0 - c);
