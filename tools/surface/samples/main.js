@@ -206,7 +206,7 @@ function buildList() {
   const button = (name, className) => {
     const b = Object.assign(document.createElement('button'), { type: 'button', className });
     b.dataset.surface = name ?? '';
-    b.addEventListener('click', () => show(name));
+    b.addEventListener('click', () => { location.hash = name ?? 'yard'; });
     return b;
   };
   const all = button(null, 'yard');
@@ -245,7 +245,12 @@ yard = buildYard(library);
 scene.add(yard);
 buildList();
 const query = new URLSearchParams(location.search);
-show(query.get('surface'));
+const fromAddress = () => {
+  const name = location.hash.slice(1);
+  return surfaceNames.includes(name) ? name : null;
+};
+show(fromAddress());
+addEventListener('hashchange', () => show(fromAddress()));
 status.textContent = '';
 globalThis.samples = { state, show, refresh, setSun, draw, camera, controls, renderer };
 if (!query.has('manual')) renderer.setAnimationLoop(draw);
