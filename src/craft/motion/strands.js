@@ -35,15 +35,19 @@ function nearest(p, a, b) {
  *   air        how strongly the air drags it along, per second
  *   weight     share of real gravity
  *   flutter    how much moving air makes it ripple
+ *   wave       how quickly the ripple runs: radians a second, still and per metre a second of air
+ *   spread     how much later the ripple comes to each next chain; small makes broad folds
  *   thickness  how far it stays above the ground given by `heightAt`, in metres
  *   bend       the furthest a segment may turn from its posed direction, in radians
  */
 export class Strands {
-  constructor(rig, chains, { stiffness = 60, air = 1.2, weight = 1, flutter = 0.3, bend = 1.4, sheet = false, damping = 1.5, bodies = [], heightAt = null, thickness = 0.05, seed = 0 }) {
+  constructor(rig, chains, { stiffness = 60, air = 1.2, weight = 1, flutter = 0.3, bend = 1.4, wave = [5, 1.5], spread = 0.7, sheet = false, damping = 1.5, bodies = [], heightAt = null, thickness = 0.05, seed = 0 }) {
     this.heightAt = heightAt;
     const at = (value, k) => (typeof value === 'function' ? value(k) : value);
     this.rig = rig;
     this.sheet = sheet;
+    this.wave = wave;
+    this.spread = spread;
     this.bodies = bodies.filter((body) => body.a >= 0 && body.b >= 0);
     this.damping = damping;
     this.time = seed * 7.31;
@@ -154,7 +158,7 @@ export class Strands {
         const airZ = this.windZ - vz / h;
         const flow = Math.hypot(airX, airZ);
         const drag = 1 - Math.exp(-point.air * h);
-        const ripple = Math.sin(this.time * (5 + Math.min(flow, 9) * 1.5) - j * 1.25 + column * 0.7) * point.flutter * flow * h;
+        const ripple = Math.sin(this.time * (this.wave[0] + Math.min(flow, 9) * this.wave[1]) - j * 1.25 + column * this.spread) * point.flutter * flow * h;
         _rest.copy(point.rest).sub(points[j - 1].rest).applyQuaternion(this.rig.world[bones[j - 1]]).applyQuaternion(_q);
         const pull = 1 - Math.exp(-point.stiffness * h * h);
         const px = points[j - 1].at.x + _rest.x * this.scale;
