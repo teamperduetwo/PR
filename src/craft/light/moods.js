@@ -7,15 +7,15 @@ export const moods = {
   golden: {
     azimuth: -116.565, elevation: 26.2,
     sun: [1.0, 0.777, 0.491], sunIntensity: 11,
-    zenith: [0.09, 0.27, 0.68], upper: [0.31, 0.60, 0.98], horizon: [0.98, 0.90, 0.72],
+    zenith: [0.055, 0.17, 0.42], upper: [0.20, 0.41, 0.68], horizon: [0.84, 0.72, 0.52],
     aureole: [1.30, 0.90, 0.42],
-    glow: [1.14, 0.94, 0.60], glowTightness: 6,
-    hazeNear: [0.42, 0.60, 0.68], hazeFar: [0.62, 0.76, 0.84],
+    glow: [1.06, 0.82, 0.48], glowTightness: 6,
+    hazeNear: [0.27, 0.43, 0.55], hazeFar: [0.43, 0.56, 0.67],
     hazeDensity: 0.0007, hazeStart: 30, hazeMax: 0.97,
     mist: 0.0006, mistFalloff: 0.055, mistBase: 0, mistWisps: 0.3,
     ground: [0.24, 0.20, 0.075], fill: 1.0,
-    cloudLit: [1.60, 1.36, 1.06], cloudShade: [0.58, 0.66, 0.82], cover: 0.475,
-    cloudShadow: 0.55, shadowWarmth: 0.8, shafts: 1.4,
+    cloudLit: [1.36, 1.10, 0.80], cloudShade: [0.36, 0.43, 0.58], cover: 0.475,
+    cloudShadow: 0.72, shadowWarmth: 0.8, shafts: 1.4,
   },
   // Cool, quiet, mist lying in the valley.
   morning: {
