@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import { clamp, ease, mix, shortTurn, wrap } from './ease.js';
 
 const MOVING = 0.25; // metres a second
+const _place = new Vector3();
 
 /**
  * Decides where each foot is on the ground. A foot that carries weight stays exactly where
@@ -23,6 +24,8 @@ export class Feet {
     this.velocity = new Vector3();
     this.last = new Vector3();
     this.lastHeading = 0;
+    this.speed = 0;
+    this.push = 0; // how quickly the body gains speed, below zero while braking
     this.turnSpeed = 0;
     this.started = false;
     this.feet = homes.map((home) => ({
@@ -65,7 +68,11 @@ export class Feet {
     this.velocity.set(0, 0, 0);
   }
 
-  /** `gait` is { rate, duty, offsets, restless }: strides a second, share of a stride on the ground. */
+  /**
+   * `gait` is { rate, duty, offsets, restless, stand, stretch }: strides a second, share of a stride on the
+   * ground, when each foot starts, how far a standing foot may be from its place, where that is,
+   * and how far ahead of its hip a foot may land.
+   */
   update(dt, position, heading, gait) {
     if (!this.started || position.distanceTo(this.last) > 3) {
       this.settle(position, heading);
@@ -79,6 +86,8 @@ export class Feet {
     this.last.copy(position);
     this.lastHeading = heading;
     const speed = Math.hypot(this.velocity.x, this.velocity.z);
+    this.push += ((speed - this.speed) / dt - this.push) * ease(20, dt);
+    this.speed = speed;
 
     const wasMoving = this.moving;
     this.moving = speed > (wasMoving ? MOVING * 0.6 : MOVING);
@@ -109,7 +118,8 @@ export class Feet {
     this.phase = wrap(gait.duty + swing * (1 - gait.duty) - gait.offsets[best] + 1e-3);
   }
 
-  #stride(foot, position, heading, { rate, duty }) {
+  #stride(foot, position, heading, gait) {
+    const { rate, duty } = gait;
     const p = wrap(this.phase + foot.offset);
     if (p < duty) {
       if (foot.swing >= 0) this.#land(foot);
@@ -122,7 +132,12 @@ export class Feet {
     foot.strength = Math.min(1, foot.strength + 0.1);
     // Land half a stance ahead of the hip, so that the foot passes under it at mid-stance.
     const left = (1 - swing) * (1 - duty) / rate;
-    const ahead = left + (duty / rate) * 0.5;
+    // While braking, the hurry of a moment ago must not throw the leg out further than it can go.
+    const speed = Math.hypot(this.velocity.x, this.velocity.z);
+    const half = Math.min((duty / rate) * 0.5, gait.stretch / Math.max(speed, 0.1));
+    let ahead = left + half;
+    // Nor may it land beyond the place where the body will have stopped.
+    if (this.push < -1) ahead = Math.min(ahead, speed / (-2 * this.push) + half * 0.3);
     const turned = heading + clamp(this.turnSpeed * left, -0.9, 0.9);
     this.#home(foot, position.x + this.velocity.x * ahead, position.z + this.velocity.z * ahead, turned, foot.to);
     this.#carry(foot, turned);
@@ -130,8 +145,15 @@ export class Feet {
 
   /** Standing still: finish the step in the air, then tidy up one foot at a time. */
   #rest(foot, i, position, heading, gait, dt) {
-    this.#home(foot, position.x, position.z, heading, foot.to);
+    const stand = gait.stand?.[i];
+    const sin = Math.sin(heading);
+    const cos = Math.cos(heading);
+    const x = stand?.x ?? 0;
+    const z = stand?.z ?? 0;
+    this.#home(foot, position.x + cos * x + sin * z, position.z - sin * x + cos * z, heading, _place);
+    heading += stand?.turn ?? 0;
     if (foot.swing >= 0) {
+      foot.to.lerp(_place, ease(14, dt)); // the step was meant for somewhere else until now
       foot.swing += dt / 0.3;
       if (foot.swing >= 1) this.#land(foot);
       else this.#carry(foot, heading);
@@ -140,9 +162,12 @@ export class Feet {
     foot.stance += (0.5 - foot.stance) * ease(8, dt);
     const others = this.feet.some((other) => other !== foot && other.swing >= 0 && !this.#opposite(other, foot, gait));
     if (others) return;
-    const away = Math.hypot(foot.position.x - foot.to.x, foot.position.z - foot.to.z);
+    const away = Math.hypot(foot.position.x - _place.x, foot.position.z - _place.z);
     const twisted = Math.abs(shortTurn(foot.heading, heading));
-    if (away > gait.restless || twisted > 0.45) this.#leave(foot, clamp(away * 3 + twisted * 0.5, 0.25, 0.7));
+    if (away > gait.restless || twisted > 0.45) {
+      this.#leave(foot, clamp(away * 3 + twisted * 0.5, 0.25, 0.7));
+      foot.to.copy(_place);
+    }
   }
 
   /** Feet that may be in the air together: diagonal pairs of a four-legged walker. */
