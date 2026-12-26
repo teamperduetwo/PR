@@ -8,7 +8,7 @@
  * `files` are its large files, which can be downloaded ahead of time.
  */
 export const registry = {
-  ui: { weight: 0.6, load: null, standIn: () => import('./ui/standin.js') },
+  ui: { weight: 0.2, load: () => import('./ui/index.js'), standIn: () => import('./ui/standin.js') },
   cinematic: { weight: 5, load: () => import('./cinematic/index.js'), standIn: () => import('./cinematic/standin.js') },
   loading: { weight: 0.1, load: () => import('./loading/index.js'), standIn: () => import('./loading/standin.js') },
   village: {

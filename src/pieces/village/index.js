@@ -17,6 +17,7 @@ export async function create({ renderer, assets, quality, onProgress }) {
 
   return {
     object: valley.object,
+    title: { title: 'Rowanstead', text: 'The village under the old rowan' },
     heightAt,
     collide: valley.collide,
     walkable: (x, z) => heightAt(x, z) > waterLevel - DEEPEST_WADE,

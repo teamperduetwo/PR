@@ -44,14 +44,19 @@ export async function create({ root }) {
       title.hidden = false;
       start.focus();
       return new Promise((resolve) => {
-        start.addEventListener('click', () => { title.hidden = true; resolve(); }, { once: true });
+        start.addEventListener('click', () => { title.hidden = true; resolve('film'); }, { once: true });
       });
     },
     /** `held` is how far the skip key is held down, 0 to 1, or null when there is nothing to skip. */
     showSkip(held) { skip.hidden = held === null; },
     showHud(visible) { goal.hidden = !visible || !goal.textContent; },
     showControls(visible) { keys.hidden = !visible; },
-    setGoal(text) { setText(goal, text); },
+    setGoal(value) { setText(goal, value.title); },
+    setOpening() {},
+    closeTitle() {},
+    setCompass() {},
+    setCompanion() {},
+    announce() {},
     /** { key, text, x, y, onPress }, with x and y in pixels on the screen, or null for none. */
     setPrompt(value) {
       setText(prompt, value && `${value.key}: ${value.text}`);

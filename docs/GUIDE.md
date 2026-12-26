@@ -24,6 +24,7 @@ because they are part of that look. Other teams' systems come in where they pass
     npm run dev                       # play it locally
     npm test                          # rules and movement
     npm run smoke                     # plays the opening in a real browser with stand-ins
+    npm run interface                 # pictures of the interface over the village
     npm run film                      # pictures of the opening, from title to village
     npm run arrival                   # the first view beside the approved picture
     npm run look                      # pictures of the finished pieces in tests/output/ (slow)

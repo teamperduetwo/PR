@@ -9,9 +9,9 @@ const GREET_DISTANCE = 6;
 const HEAD_FORWARD = 2.5;
 const HEAD_HEIGHT = 2.9;
 const GOALS = {
-  meet: 'Find the dragon waiting in the village',
-  greet: 'Say hello to the dragon',
-  explore: 'Explore the village together',
+  meet: { title: 'Someone is waiting', text: 'A dragon has come down to the path.' },
+  greet: { title: 'Greet the dragon', text: 'Slowly. Let it look at you first.' },
+  explore: { title: 'Walk the valley together', text: 'It will stay at your side.' },
 };
 
 /** Copies a world's sun, sky and wind into the shared environment. */
@@ -74,6 +74,24 @@ export class VillageStage {
     this.input.enabled = true;
     this.ui.showControls(!this.companion.friend);
     this.#refreshGoal();
+    this.#showCompanion();
+    this.ui.announce(this.world.title ?? { title: 'The village', text: '' });
+  }
+
+  #showCompanion() {
+    this.ui.setCompanion(this.companion.friend ? { species: 'harrowhorn', name: 'Harrowhorn', text: 'At your side' } : null);
+  }
+
+  /** Directions for the compass, clockwise from north, which is -Z. */
+  #refreshCompass() {
+    const { position: from } = this.player;
+    const { position: to } = this.companion.walker;
+    const dx = to.x - from.x;
+    const dz = to.z - from.z;
+    const { heading } = this.follow;
+    this.ui.setCompass(Math.atan2(Math.sin(heading), -Math.cos(heading)), this.companion.friend ? [] : [
+      { id: 'dragon', kind: 'dragon', bearing: Math.atan2(dx, -dz), distance: Math.hypot(dx, dz) },
+    ]);
   }
 
   leave() {
@@ -92,7 +110,9 @@ export class VillageStage {
     });
     this.world.update(dt, t, { camera: this.camera, walkers: this.walkers });
     this.craft?.update(dt, t);
-    if (this.input.enabled) this.#refreshGoal();
+    if (!this.input.enabled) return;
+    this.#refreshGoal();
+    this.#refreshCompass();
   }
 
   #canGreet() {
@@ -116,7 +136,7 @@ export class VillageStage {
     point.project(this.camera);
     this.ui.setPrompt({
       key: 'E',
-      text: 'Say hello',
+      text: 'Greet',
       x: (point.x * 0.5 + 0.5) * innerWidth,
       y: (0.5 - point.y * 0.5) * innerHeight,
       onPress: () => this.#interact(),
@@ -129,7 +149,8 @@ export class VillageStage {
     this.ui.showControls(false); // whoever gets here knows how to move, and the notice needs the room
     this.save.dragons.push({ species: 'harrowhorn' });
     this.onSave();
-    this.ui.toast({ icon: 'bond', kind: 'good', title: 'A new friend', text: 'The Harrowhorn will follow you now.' });
+    this.ui.toast({ icon: 'bond', kind: 'good', title: 'A bond begins', text: 'The Harrowhorn will walk with you.' });
+    this.#showCompanion();
     this.#refreshGoal();
   }
 }
