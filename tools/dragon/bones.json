@@ -1,0 +1,632 @@
+[
+{
+"name": "Root",
+"parent": null,
+"position": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "Hips",
+"parent": "Root",
+"position": [
+0.0,
+0.76,
+-0.28
+]
+},
+{
+"name": "Spine",
+"parent": "Hips",
+"position": [
+0.0,
+0.79,
+-0.02
+]
+},
+{
+"name": "Chest",
+"parent": "Spine",
+"position": [
+0.0,
+0.86,
+0.18
+]
+},
+{
+"name": "Neck",
+"parent": "Chest",
+"position": [
+0.0,
+1.02,
+0.36
+]
+},
+{
+"name": "Neck2",
+"parent": "Neck",
+"position": [
+0.0,
+1.155,
+0.445
+]
+},
+{
+"name": "Neck3",
+"parent": "Neck2",
+"position": [
+0.0,
+1.29,
+0.525
+]
+},
+{
+"name": "Head",
+"parent": "Neck3",
+"position": [
+0.0,
+1.42,
+0.6
+]
+},
+{
+"name": "Jaw",
+"parent": "Head",
+"position": [
+0.0,
+1.475,
+0.76
+]
+},
+{
+"name": "Tail1",
+"parent": "Hips",
+"position": [
+0.0,
+0.75,
+-0.4
+]
+},
+{
+"name": "Tail2",
+"parent": "Tail1",
+"position": [
+0.0,
+0.671,
+-0.6745
+]
+},
+{
+"name": "Tail3",
+"parent": "Tail2",
+"position": [
+0.0,
+0.5349,
+-0.9678
+]
+},
+{
+"name": "Tail4",
+"parent": "Tail3",
+"position": [
+0.0,
+0.4344,
+-1.2714
+]
+},
+{
+"name": "Tail5",
+"parent": "Tail4",
+"position": [
+0.0,
+0.4581,
+-1.6167
+]
+},
+{
+"name": "Tail6",
+"parent": "Tail5",
+"position": [
+0.0,
+0.66,
+-1.8771
+]
+},
+{
+"name": "Tail7",
+"parent": "Tail6",
+"position": [
+0.0,
+0.9118,
+-1.9528
+]
+},
+{
+"name": "Eye.L",
+"parent": "Head",
+"position": [
+0.196,
+1.632,
+0.832
+]
+},
+{
+"name": "Lid.L",
+"parent": "Head",
+"position": [
+0.196,
+1.632,
+0.832
+]
+},
+{
+"name": "Ear.L",
+"parent": "Head",
+"position": [
+0.265,
+1.665,
+0.55
+]
+},
+{
+"name": "WingA.L",
+"parent": "Chest",
+"position": [
+0.17,
+0.98,
+0.04
+]
+},
+{
+"name": "WingB.L",
+"parent": "WingA.L",
+"position": [
+0.52,
+1.4,
+-0.14
+]
+},
+{
+"name": "Hand.L",
+"parent": "WingB.L",
+"position": [
+0.93,
+1.6,
+0.12
+]
+},
+{
+"name": "Fin0a.L",
+"parent": "Hand.L",
+"position": [
+0.93,
+1.6,
+0.12
+]
+},
+{
+"name": "Fin0b.L",
+"parent": "Fin0a.L",
+"position": [
+1.3806,
+1.8422,
+0.0455
+]
+},
+{
+"name": "Fin1a.L",
+"parent": "Hand.L",
+"position": [
+0.93,
+1.6,
+0.12
+]
+},
+{
+"name": "Fin1b.L",
+"parent": "Fin1a.L",
+"position": [
+1.3394,
+1.6987,
+-0.3229
+]
+},
+{
+"name": "Fin2a.L",
+"parent": "Hand.L",
+"position": [
+0.93,
+1.6,
+0.12
+]
+},
+{
+"name": "Fin2b.L",
+"parent": "Fin2a.L",
+"position": [
+1.138,
+1.539,
+-0.4837
+]
+},
+{
+"name": "Fin3a.L",
+"parent": "Hand.L",
+"position": [
+0.93,
+1.6,
+0.12
+]
+},
+{
+"name": "Fin3b.L",
+"parent": "Fin3a.L",
+"position": [
+0.8833,
+1.4404,
+-0.4179
+]
+},
+{
+"name": "Fore.L",
+"parent": "Chest",
+"position": [
+0.235,
+0.76,
+0.24
+]
+},
+{
+"name": "ForeB.L",
+"parent": "Fore.L",
+"position": [
+0.298,
+0.38,
+0.225
+]
+},
+{
+"name": "ForePaw.L",
+"parent": "ForeB.L",
+"position": [
+0.295,
+0.15,
+0.3
+]
+},
+{
+"name": "ForeToe.L",
+"parent": "ForePaw.L",
+"position": [
+0.3,
+0.055,
+0.455
+]
+},
+{
+"name": "Hind.L",
+"parent": "Hips",
+"position": [
+0.235,
+0.62,
+-0.28
+]
+},
+{
+"name": "HindB.L",
+"parent": "Hind.L",
+"position": [
+0.295,
+0.4,
+-0.34
+]
+},
+{
+"name": "HindC.L",
+"parent": "HindB.L",
+"position": [
+0.325,
+0.22,
+-0.5
+]
+},
+{
+"name": "HindPaw.L",
+"parent": "HindC.L",
+"position": [
+0.33,
+0.1,
+-0.4
+]
+},
+{
+"name": "HindToe.L",
+"parent": "HindPaw.L",
+"position": [
+0.335,
+0.055,
+-0.215
+]
+},
+{
+"name": "Eye.R",
+"parent": "Head",
+"position": [
+-0.196,
+1.632,
+0.832
+]
+},
+{
+"name": "Lid.R",
+"parent": "Head",
+"position": [
+-0.196,
+1.632,
+0.832
+]
+},
+{
+"name": "Ear.R",
+"parent": "Head",
+"position": [
+-0.265,
+1.665,
+0.55
+]
+},
+{
+"name": "WingA.R",
+"parent": "Chest",
+"position": [
+-0.17,
+0.98,
+0.04
+]
+},
+{
+"name": "WingB.R",
+"parent": "WingA.R",
+"position": [
+-0.52,
+1.4,
+-0.14
+]
+},
+{
+"name": "Hand.R",
+"parent": "WingB.R",
+"position": [
+-0.93,
+1.6,
+0.12
+]
+},
+{
+"name": "Fin0a.R",
+"parent": "Hand.R",
+"position": [
+-0.93,
+1.6,
+0.12
+]
+},
+{
+"name": "Fin0b.R",
+"parent": "Fin0a.R",
+"position": [
+-1.3806,
+1.8422,
+0.0455
+]
+},
+{
+"name": "Fin1a.R",
+"parent": "Hand.R",
+"position": [
+-0.93,
+1.6,
+0.12
+]
+},
+{
+"name": "Fin1b.R",
+"parent": "Fin1a.R",
+"position": [
+-1.3394,
+1.6987,
+-0.3229
+]
+},
+{
+"name": "Fin2a.R",
+"parent": "Hand.R",
+"position": [
+-0.93,
+1.6,
+0.12
+]
+},
+{
+"name": "Fin2b.R",
+"parent": "Fin2a.R",
+"position": [
+-1.138,
+1.539,
+-0.4837
+]
+},
+{
+"name": "Fin3a.R",
+"parent": "Hand.R",
+"position": [
+-0.93,
+1.6,
+0.12
+]
+},
+{
+"name": "Fin3b.R",
+"parent": "Fin3a.R",
+"position": [
+-0.8833,
+1.4404,
+-0.4179
+]
+},
+{
+"name": "Fore.R",
+"parent": "Chest",
+"position": [
+-0.235,
+0.76,
+0.24
+]
+},
+{
+"name": "ForeB.R",
+"parent": "Fore.R",
+"position": [
+-0.298,
+0.38,
+0.225
+]
+},
+{
+"name": "ForePaw.R",
+"parent": "ForeB.R",
+"position": [
+-0.295,
+0.15,
+0.3
+]
+},
+{
+"name": "ForeToe.R",
+"parent": "ForePaw.R",
+"position": [
+-0.3,
+0.055,
+0.455
+]
+},
+{
+"name": "Hind.R",
+"parent": "Hips",
+"position": [
+-0.235,
+0.62,
+-0.28
+]
+},
+{
+"name": "HindB.R",
+"parent": "Hind.R",
+"position": [
+-0.295,
+0.4,
+-0.34
+]
+},
+{
+"name": "HindC.R",
+"parent": "HindB.R",
+"position": [
+-0.325,
+0.22,
+-0.5
+]
+},
+{
+"name": "HindPaw.R",
+"parent": "HindC.R",
+"position": [
+-0.33,
+0.1,
+-0.4
+]
+},
+{
+"name": "HindToe.R",
+"parent": "HindPaw.R",
+"position": [
+-0.335,
+0.055,
+-0.215
+]
+},
+{
+"name": "Ruff0",
+"parent": "Neck",
+"position": [
+0.0,
+1.2074,
+0.2637
+]
+},
+{
+"name": "Ruff1",
+"parent": "Neck",
+"position": [
+0.1202,
+1.1848,
+0.308
+]
+},
+{
+"name": "Ruff2",
+"parent": "Neck",
+"position": [
+0.17,
+1.13,
+0.415
+]
+},
+{
+"name": "Ruff3",
+"parent": "Neck",
+"position": [
+0.1202,
+1.0752,
+0.522
+]
+},
+{
+"name": "Ruff4",
+"parent": "Neck",
+"position": [
+0.0,
+1.0526,
+0.5663
+]
+},
+{
+"name": "Ruff5",
+"parent": "Neck",
+"position": [
+-0.1202,
+1.0752,
+0.522
+]
+},
+{
+"name": "Ruff6",
+"parent": "Neck",
+"position": [
+-0.17,
+1.13,
+0.415
+]
+},
+{
+"name": "Ruff7",
+"parent": "Neck",
+"position": [
+-0.1202,
+1.1848,
+0.308
+]
+}
+]

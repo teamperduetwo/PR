@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test \"tests/unit/*.test.js\"",
-    "smoke": "node tests/smoke.mjs"
+    "smoke": "vite build && node tests/smoke.mjs",
+    "look": "vite build && node tests/look.mjs"
   },
   "dependencies": {
     "three": "0.180.0"

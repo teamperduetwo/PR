@@ -8,7 +8,7 @@ export async function create({ root }) {
   const title = element('div', 'title');
   const start = element('button', '', 'Play');
   title.append(start);
-  const skip = element('button', 'skip', 'Skip');
+  const skip = element('div', 'skip card', 'Space: skip');
   const goal = element('div', 'goal card');
   const keys = element('div', 'keys card', 'WASD to move, drag to look, scroll to zoom, Shift to walk, Space to jump, Esc for menu');
   const prompt = element('div', 'prompt card');
@@ -48,15 +48,16 @@ export async function create({ root }) {
       });
     },
     showSkip(visible) { skip.hidden = !visible; },
-    onSkip(handler) { skip.onclick = handler; },
-    showHud(visible) {
-      goal.hidden = !visible || !goal.textContent;
-      keys.hidden = !visible;
-    },
+    showHud(visible) { goal.hidden = !visible || !goal.textContent; },
+    showControls(visible) { keys.hidden = !visible; },
     setGoal(text) { setText(goal, text); },
-    setPrompt(value) { setText(prompt, value && `${value.key}: ${value.text}`); },
-    toast(text) {
-      setText(toast, text);
+    /** { key, text, x, y, onPress }, with x and y in pixels on the screen, or null for none. */
+    setPrompt(value) {
+      setText(prompt, value && `${value.key}: ${value.text}`);
+      if (value) prompt.style.translate = `calc(${value.x}px - 50%) calc(${value.y}px - 100%)`;
+    },
+    toast({ title: heading, text = '' }) {
+      setText(toast, `${heading} ${text}`);
       clearTimeout(hideToast);
       hideToast = setTimeout(() => { toast.hidden = true; }, 5000);
     },

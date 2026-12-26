@@ -9,8 +9,7 @@
 .standin-ui .skip { right: 28px; bottom: 28px; }
 .standin-ui .goal { left: 24px; top: 24px; }
 .standin-ui .keys { left: 24px; bottom: 24px; }
-.standin-ui .prompt, .standin-ui .toast { left: 50%; transform: translateX(-50%); }
-.standin-ui .prompt { bottom: 22vh; }
-.standin-ui .toast { top: 16vh; }
+.standin-ui .prompt { left: 0; top: 0; }
+.standin-ui .toast { right: 24px; bottom: 24px; }
 .standin-ui .menu { inset: 0; margin: auto; width: 320px; height: max-content; display: grid; gap: 16px; padding: 24px; }
 .standin-ui .menu label { display: grid; gap: 4px; }

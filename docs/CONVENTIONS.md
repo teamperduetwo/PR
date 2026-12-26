@@ -43,7 +43,7 @@ so that loading progress is counted and files are shared.
 |-------------|---------------------------|
 | `hero`      | `setMotion({speed, turning, grounded})`, `play(clip)`, `setSlot(slot, id)` |
 | `dragon`    | `create(ctx)` returns `{ spawn(options) }`; each spawn has `object`, `setMotion({speed, flying})`, `play(clip)`, `update` |
-| `village`   | `heightAt(x, z)`, `collide(position, radius)` (pushes position out of things), `spawn {position, heading}`, `anchors` (named places, such as `dragon`) |
+| `village`   | `heightAt(x, z)`, `collide(position, radius)` (pushes position out of things), `walkable(x, z)`, `spawn {position, heading}`, `anchors` (named places; `meet` is where the first dragon waits), `environment` (its own values for `ctx.env`), `setMovingShadow(depthTexture, matrix)` if its own shadows are drawn once |
 | `cinematic` | `scene`, `camera`, `play()`, `update`, `finished`, `skip()`; dragons come from a factory it is given |
 | `loading`   | `show()`, `setProgress(0..1)`, `hide()` (promise); progress is real loading |
 | `ui`        | `tokens.css`, component CSS and functions that build elements; everything under one root element |
@@ -52,9 +52,29 @@ Clip names: `idle`, `walk`, `run`, `fly`, `glide`, `happy`; extras are welcome.
 
 ## Files and budgets
 - Models: `.glb`, meshopt compressed if it helps. Textures: WebP, 2048 at most, inside the GLB or beside it.
-- Total for the first playable: about 25 MB downloaded, and the cinematic must start after at most 5 MB.
-- Target: 60 fps at 1080p on an ordinary laptop with integrated graphics. As a guide: hero 30k triangles,
-  dragon 25k with a far version of 5k or less, whole village view 1.5M and 300 draw calls.
+- Target: 60 fps at 1080p on an ordinary laptop with integrated graphics, at the Medium level.
+- Download, compressed: 5 MB before the opening starts, 20 MB before play starts.
+- Instance anything repeated and merge still props that share a material. One sun with shadows, no
+  point lights with shadows.
+
+Budgets for a whole view, shadow passes included. These are plans by the Optimization team, not yet
+measured on a real graphics card:
+
+| level | draws | triangles |
+|---|---|---|
+| Low | 250 | 0.75M |
+| Medium | 400 | 1.5M |
+| High | 600 | 3M |
+
+| at Medium | draws | triangles | GPU time | texture memory |
+|---|---|---|---|---|
+| terrain, foliage, water | 100 | 800k | 4 ms | 64 MB |
+| buildings and props | 120 | 300k | 1.5 ms | 120 MB |
+| hero | 12 | 40k | 0.5 ms | 24 MB |
+| dragons in view, together | 8 | 60k | 0.5 ms | 24 MB |
+| sky and shadows | 100 | 300k | 2.5 ms | 24 MB |
+| bloom, grading, final image | 10 | | 2 ms | |
+
 - The site is on GitHub Pages: 1 GB at most, and about 100 GB of traffic a month, which is why download size matters.
 - Everything has a source: keep the scripts that make baked files, under `tools/<name>/`.
 - Fonts and any third-party file need a licence that allows a commercial game. List them in `CREDITS.md`.

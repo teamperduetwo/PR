@@ -57,7 +57,8 @@ export async function create() {
     object,
     heightAt,
     spawn: { position: { x: 0, z: 12 }, heading: Math.PI },
-    anchors: { dragon: { position: { x: 3, z: -4 }, heading: 0 } },
+    anchors: { meet: { position: { x: 3, z: -4 }, heading: 0 } },
+    walkable: () => true,
     collide(position, radius) {
       for (const blocker of blockers) {
         const dx = position.x - blocker.x;

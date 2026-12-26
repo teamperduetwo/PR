@@ -6,7 +6,7 @@ import { turnTo } from '../../src/play/angles.js';
 import { Walker } from '../../src/play/walker.js';
 import { ResolutionGovernor } from '../../src/render/quality.js';
 
-const flat = { heightAt: () => 0, collide() {} };
+const flat = { heightAt: () => 0, collide() {}, walkable: () => true };
 const run = (seconds, frame) => { for (let i = 0; i < seconds * 60; i += 1) frame(1 / 60); };
 
 test('progress is weighted and never goes down', () => {
@@ -34,7 +34,7 @@ test('a walker reaches the wanted speed and faces where it goes', () => {
 });
 
 test('a walker stops at a wall and stops moving its legs', () => {
-  const wall = { heightAt: () => 0, collide: (p) => { p.x = Math.min(p.x, 1); } };
+  const wall = { heightAt: () => 0, collide: (p) => { p.x = Math.min(p.x, 1); }, walkable: () => true };
   const walker = new Walker(wall, { radius: 0.3 });
   run(2, (dt) => walker.update(dt, 4, 0));
   assert.equal(walker.position.x, 1);
