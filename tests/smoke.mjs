@@ -10,7 +10,9 @@ await withGame({ query: 'standin=all', port: 4199 }, async ({ page, step, until,
   await play.click();
   await step(2, 4);
   await shot('2-cinematic');
-  await page.keyboard.press('Space');
+  await page.keyboard.down('Space');
+  await step(1, 4);
+  await page.keyboard.up('Space');
   await until(() => Boolean(window.game.village), 'entering the village');
   await step(1, 4);
   await shot('3-village');

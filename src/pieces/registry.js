@@ -5,22 +5,42 @@
  * `load` yet uses its stand-in. Open the game with ?standin=village,hero (or
  * ?standin=all) to work on one piece without waiting for the others to load.
  * `weight` is the piece's share of the loading bar, roughly its download in megabytes.
+ * `files` are its large files, which can be downloaded ahead of time.
  */
 export const registry = {
   ui: { weight: 0.6, load: null, standIn: () => import('./ui/standin.js') },
-  cinematic: { weight: 4, load: null, standIn: () => import('./cinematic/standin.js') },
-  loading: { weight: 0.5, load: null, standIn: () => import('./loading/standin.js') },
-  village: { weight: 3, load: () => import('./village/index.js'), standIn: () => import('./village/standin.js') },
-  hero: { weight: 4, load: () => import('./hero/index.js'), standIn: () => import('./hero/standin.js') },
-  dragon: { weight: 2, load: () => import('./dragon/index.js'), standIn: () => import('./dragon/standin.js') },
+  cinematic: { weight: 5, load: () => import('./cinematic/index.js'), standIn: () => import('./cinematic/standin.js') },
+  loading: { weight: 0.1, load: () => import('./loading/index.js'), standIn: () => import('./loading/standin.js') },
+  village: {
+    weight: 3, load: () => import('./village/index.js'), standIn: () => import('./village/standin.js'),
+    files: ['village/gi.bin', 'village/ao.bin'],
+  },
+  hero: {
+    weight: 3.4, load: () => import('./hero/index.js'), standIn: () => import('./hero/standin.js'),
+    files: ['hero/hero.glb'],
+  },
+  dragon: {
+    weight: 3, load: () => import('./dragon/index.js'), standIn: () => import('./dragon/standin.js'),
+    files: ['dragon/harrowhorn.glb'],
+  },
 };
 
 const wanted = new URLSearchParams(location.search).get('standin')?.split(',') ?? [];
 
+const usesStandIn = (name) => !registry[name].load || wanted.includes('all') || wanted.includes(name);
+
+/** Downloads a piece's code and large files into the browser's cache, without building anything. */
+export function prefetchPiece(name, store) {
+  if (usesStandIn(name)) return;
+  const { load, files = [] } = registry[name];
+  // A download that fails here is tried again, and reported, when the piece is created.
+  load().catch(() => {});
+  files.forEach((path) => store.prefetch(path));
+}
+
 export async function createPiece(name, context, setProgress) {
   const { load, standIn } = registry[name];
-  const useStandIn = !load || wanted.includes('all') || wanted.includes(name);
-  const module = await (useStandIn ? standIn() : load());
+  const module = await (usesStandIn(name) ? standIn() : load());
   const piece = await module.create({
     ...context,
     assets: context.store.forPiece((value) => setProgress(value * 0.9)),

@@ -1,0 +1,4 @@
+.film-name {
+  position: absolute; inset: 15vh 0 auto; text-align: center; opacity: 0; color: #fff6e2;
+}
+.film-name svg { width: min(58vw, 900px); filter: drop-shadow(0 2px 14px rgb(70 38 8 / 0.55)); }

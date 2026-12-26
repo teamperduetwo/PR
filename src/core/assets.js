@@ -38,6 +38,11 @@ export class AssetStore {
     };
   }
 
+  /** Brings a file into the browser's cache. Nothing is decoded yet. */
+  prefetch(path) {
+    fetch(ROOT + path, { priority: 'low' }).then((response) => response.arrayBuffer()).catch(() => {});
+  }
+
   #once(kind, path, load) {
     const key = `${kind}:${path}`;
     if (!this.cache.has(key)) this.cache.set(key, load());
