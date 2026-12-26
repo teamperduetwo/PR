@@ -4,7 +4,7 @@ import { patch } from './shared.js';
 import { growAll, SPECIES } from './treeShapes.js';
 
 const VIEWS = 8, CELL = 256;
-const PRESET = { low: { near: 12, mid: 42, max: 900 }, medium: { near: 19, mid: 62, max: 1400 }, high: { near: 28, mid: 95, max: 1800 } };
+const PRESET = { low: { near: 12, mid: 42, max: 700 }, medium: { near: 19, mid: 62, max: 950 }, high: { near: 28, mid: 95, max: 1300 } };
 
 // Trunk sway grows with height; the same offset is used by wood, leaves and shadows.
 const SWAY = /* glsl */`
@@ -88,7 +88,7 @@ function woodMaterial(shared, bark) {
   }[bark]}
       float moss = smoothstep(0.50, 0.72, texture2D(uNoise, b * vec2(0.07, 0.05) + 0.3).g + 0.30 * smoothstep(2.4, 0.0, vUp)) * ${bark === 1 ? '0.25' : '0.75'};
       col = mix(col, vec3(0.085, 0.125, 0.022), moss * smoothstep(4.5, 0.5, vUp));
-      diffuseColor.rgb = col * mix(0.55, 1.0, smoothstep(0.0, 0.9, vUp)) * mix(1.0, 0.62, smoothstep(3.0, 9.0, vUp));`,
+      diffuseColor.rgb = col * mix(0.55, 1.0, smoothstep(0.0, 0.9, vUp)) * mix(1.0, 0.62, smoothstep(4.0, 10.0, vUp));`,
     normal: 'normal = normalize(normal + vec3(dFdx(ridge), dFdy(ridge), 0.0) * -0.9 * smoothstep(40.0, 8.0, length(vViewPosition)));',
   });
 }

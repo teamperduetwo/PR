@@ -6,7 +6,7 @@ import * as layout from '../../pieces/village/valley/world.js';
 /** Which of the village's own meshes the shared landscape replaces, told apart by what they carry. */
 function sceneryOf(mesh) {
   const a = mesh.geometry.attributes;
-  if (a.far) return 'ground';
+  if (a.far) return mesh.frustumCulled ? 'ground' : null; // the far ring, with its snowy peaks, stays
   if (a.iR) return 'grass';
   if (a.tone && a.iPos) return 'trees';
   if (a.iC) return 'flowers';
@@ -35,13 +35,14 @@ function castShadows(village) {
 export async function apply({ scene, camera, focus, env, renderer, quality, breathe, pieces }) {
   const { world, dragon } = pieces;
   if (world?.object.name !== 'village') return undefined; // the stand-in has ground of its own
-  const nature = await createNature({ land: landFromVillage(layout), env, renderer, quality, breathe });
+  env.fogDensity = 0.0012; // until the Light team's shared haze arrives, close to the valley's own
+  const nature = await createNature({ land: { ...landFromVillage(layout), horizon: false }, env, renderer, quality, breathe });
   scene.add(nature.object);
   const hide = () => { for (const m of world.object.children) if (m.isMesh && sceneryOf(m)) m.visible = false; };
   castShadows(world.object);
   const pushers = [{ position: focus, radius: 0.75 }];
   if (dragon) pushers.push({ position: dragon.object.position, radius: 1.7 });
-  pushers.push({ position: camera.position, radius: 2.2 }); // keeps tall wheat out of the lens
+  pushers.push({ position: camera.position, radius: 1.5 }); // keeps tall wheat out of the lens
   const update = (dt) => { hide(); nature.setPushers(pushers); nature.update(dt, camera); };
   update(0);
   return { update, dispose() { scene.remove(nature.object); nature.dispose(); } };

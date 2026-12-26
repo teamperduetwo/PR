@@ -50,12 +50,12 @@ export function createWater({ rivers = [], lakes = [] }, shared) {
       vec3 silt = mix(vec3(0.30, 0.255, 0.17), vec3(0.105, 0.088, 0.058), smoothstep(0.15, 0.6, bed));
       // Light that ripples gather on the bed in the shallows.
       float caus = pow(1.0 - abs(mix(texture2D(uNoise, o0 * 0.06 + 0.2).g, texture2D(uNoise, o1 * 0.06 + 0.2).g, mixP) - 0.5) * 2.0, 9.0) * smoothstep(0.05, 0.35, wDepth) * exp(-wDepth * 1.2);
-      vec3 body = vec3(0.022, 0.062, 0.046);
+      vec3 body = vec3(0.018, 0.078, 0.112);
       diffuseColor.rgb = mix(body, silt * (0.8 + caus * 1.5), absorb);
       // Foam gathers where the water thins out.
       float fn = mix(texture2D(uNoise, o0 * 0.11).g, texture2D(uNoise, o1 * 0.11).g, mixP);
       float line = smoothstep(0.17, 0.02, wDepth + (fn - 0.5) * 0.14) * smoothstep(0.40, 0.62, fn);
-      float streak = smoothstep(0.70, 0.80, texture2D(uNoise, vec2(dot(o0, vec2(-vFlow.y, vFlow.x)) * 0.16, dot(o0, vFlow.xy) * 0.025)).g) * 0.35 * (1.0 - mixP) * smoothstep(0.9, 0.3, wDepth);
+      float streak = smoothstep(0.70, 0.80, texture2D(uNoise, vec2(dot(o0, vec2(-vFlow.y, vFlow.x)) * 0.16, dot(o0, vFlow.xy) * 0.025)).g) * 0.16 * (1.0 - mixP) * smoothstep(0.9, 0.3, wDepth);
       float foam = clamp(line * 0.85 + streak, 0.0, 1.0);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.80, 0.75), foam);
       diffuseColor.a = smoothstep(0.0, 0.13, wDepth);`,
@@ -69,7 +69,7 @@ export function createWater({ rivers = [], lakes = [] }, shared) {
       { // What the surface mirrors: the sky, or the banks and trees if the mirrored ray meets them.
         vec3 rd = reflect(-vDir, normalize(vec3(wN.x * 0.34, 1.0, wN.z * 0.34))); rd.y = max(rd.y, 0.03);
         #ifndef USE_ENVMAP
-          radiance = mix(uHorizonColor, uSkyColor, pow(clamp(rd.y, 0.0, 1.0), 0.45));
+          radiance = mix(uHorizonColor, uSkyColor * vec3(0.72, 0.98, 1.28), pow(clamp(rd.y, 0.0, 1.0), 0.32));
         #endif
         float t = 1.2, hit = 0.0; float gHit = 0.0;
         for (int i = 0; i < 14; i++) {

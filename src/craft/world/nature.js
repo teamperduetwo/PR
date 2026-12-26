@@ -14,7 +14,8 @@ import { createHorizon } from './horizon.js';
 /**
  * land: see land.js, plus optional
  *   plants [{ species, x, z, scale, turn?, hue? }], rivers [{ points: [[x, z]], width, level }],
- *   lakes [{ x, z, radius, level }], farHeightAt(x, z)
+ *   lakes [{ x, z, radius, level }], farHeightAt(x, z),
+ *   horizon: false when the place draws its own distance
  */
 export async function createNature({ land, env, renderer, quality = 'medium', breathe = async () => {} }) {
   env.windTravel ||= new THREE.Vector2();
@@ -26,8 +27,8 @@ export async function createNature({ land, env, renderer, quality = 'medium', br
   for (const p of forest.list) { const m = forest.models[p.model]; baked.addCanopy(p.x, p.z, m.extent * p.scale, p.y + m.height * p.scale); }
   baked.commit();
   const ground = createGround(land, baked, shared), grass = createGrass(land, baked, shared, quality), under = createUndergrowth(land, baked, shared, atlases, quality);
-  const water = createWater(land, shared), horizon = createHorizon(land, shared);
-  object.add(horizon.object, ground.object, grass.object, under.object, forest.object); if (water) object.add(water.object);
+  const water = createWater(land, shared), horizon = land.horizon === false ? null : createHorizon(land, shared);
+  object.add(ground.object, grass.object, under.object, forest.object); for (const part of [water, horizon]) if (part) object.add(part.object);
 
   const frustum = new THREE.Frustum(), m = new THREE.Matrix4(), rings = [...grass.rings, ...under.rings];
   return {
@@ -42,7 +43,7 @@ export async function createNature({ land, env, renderer, quality = 'medium', br
       for (const r of rings) r.cull(camera, frustum);
     },
     dispose() {
-      ground.dispose(); forest.dispose(); water?.dispose(); horizon.dispose();
+      ground.dispose(); forest.dispose(); water?.dispose(); horizon?.dispose();
       for (const r of rings) { for (const t of r.tiles) t.geometry.dispose(); r.tiles[0].material.dispose(); }
       atlases.leaves.dispose(); atlases.flowers.dispose();
       for (const k of ['uNoise', 'uLand', 'uMaskA', 'uMaskB']) shared[k].value?.dispose();
