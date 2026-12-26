@@ -71,12 +71,14 @@ export async function create({ root }) {
       const quality = element('select');
       for (const value of ['low', 'medium', 'high']) quality.add(new Option(value, value));
       quality.value = settings.quality;
+      const calm = Object.assign(element('input'), { type: 'checkbox', checked: settings.reducedMotion });
       const close = element('button', '', 'Back to the game');
       close.onclick = onClose;
       menu.replaceChildren(
         volume('Music', 'music', settings.music),
         volume('Effects', 'effects', settings.effects),
         field('Graphics', quality, 'quality', (select) => select.value),
+        field('Less camera motion', calm, 'reducedMotion', (box) => box.checked),
         close,
       );
       close.focus();
