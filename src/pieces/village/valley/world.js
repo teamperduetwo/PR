@@ -143,6 +143,8 @@ export function masks(x, z, h) {
   for (const b of BYRES) { disc(b.x, b.z, 4.2); disc(b.x + Math.sin(b.r) * 5.5, b.z + Math.cos(b.r) * 5.5, 4.5); }
   disc(55, 15, 5, 0.9); disc(24, 11, 3.4, 0.8); disc(12, -92, 6, 0.75); disc(28, -101, 5, 0.7); disc(0, -104, 5, 0.6); disc(-81, -58, 4.5, 0.7);
   for (const e of NESTS) disc(e.x, e.z, 1.9, 0.9);
+  const trod = smooth(3.4, 1.9, Math.hypot(x - 4, z - 92) + (n1 - 0.5) * 1.6); // wheat flattened where the first dragon waits
+  dirt = Math.max(dirt, 0.3 * trod);
   const hd = inHouse(x, z);
   dirt = Math.max(dirt, 0.9 * smooth(1.3, 0.2, hd));
   let g = lerp(0.2, 0.44, smooth(26, 62, r)) + 0.2 * (n1 - 0.4);
@@ -152,7 +154,7 @@ export function masks(x, z, h) {
   const rd = riverDist(x, z);
   if (Math.abs(z - 21) < 1.5 && x > 49.4 && x < 57.5) g = 0; // flat washing stones
   const reeds = smooth(-0.95, -0.7, h) * smooth(0.0, -0.35, h) * smooth(0.45, 0.6, noise(x * 0.12 + 70, z * 0.12)) * (rd < 22 ? 1 : 0) * smooth(9, 15, Math.hypot(x - 55, z - 15)) * smooth(4, 8, Math.hypot(x - 63, z + 9));
-  g = lerp(g, 1.25, reeds);
+  g = lerp(g, 1.25, reeds); g = lerp(g, 0.12, trod);
   g *= smooth(-0.95, -0.72, h) * smooth(-0.15, 0.75, pd + (n1 - 0.5) * 0.7) * smooth(0.95, 0.35, dirt) * smooth(-0.1, 0.5, hd);
   if (fd < 2) { // only the green balks between strips carry grass
     const balk = Math.min(Math.abs(fz + 7.8), Math.abs(fz), Math.abs(fz - 7.8)) < 0.75 && Math.abs(fx) < 15.4;

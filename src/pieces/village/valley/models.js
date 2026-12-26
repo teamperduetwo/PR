@@ -165,10 +165,11 @@ function egg(k, x, y, z, s, col, spot, lean = 0) {
 }
 function nest(k, x, y, z, r, dye) {
   const R = k.R; k.at(x, y, z);
-  for (let i = 0; i < 46; i++) { const a = R() * TAU, q = r * (0.8 + R() * 0.26), h = 0.08 + R() * 0.42, l = 0.55 + R() * 0.5; k.sweep([0, 1, 2, 3].map(t => { const b = a + (t / 3 - 0.5) * l; return [Math.cos(b) * q * (1 + 0.05 * (t === 0 || t === 3)), h + (t === 0 ? 0.06 : 0) - 0.02 * t, Math.sin(b) * q]; }), () => [0.05, 0.045], [0xe8c066, 0xc7953f, 0xa8743a][i % 3], { seg: 5, mat: MAT.thatch, wob: 0 }); }
+  const slope = (a, q) => height(x + Math.cos(a) * q, z + Math.sin(a) * q) - y; // so that nothing floats on the downhill side
+  for (let i = 0; i < 46; i++) { const a = R() * TAU, q = r * (0.8 + R() * 0.26), h = 0.08 + R() * 0.42, l = 0.55 + R() * 0.5; k.sweep([0, 1, 2, 3].map(t => { const b = a + (t / 3 - 0.5) * l; return [Math.cos(b) * q * (1 + 0.05 * (t === 0 || t === 3)), h + (t === 0 ? 0.06 : 0) - 0.02 * t + 0.6 * slope(b, q), Math.sin(b) * q]; }), () => [0.05, 0.045], [0xe8c066, 0xc7953f, 0xa8743a][i % 3], { seg: 5, mat: MAT.thatch, wob: 0 }); }
   k.lathe([[r * 0.95, 0.12], [r * 0.6, 0.1], [0, 0.07]], 16, 0xd8ab50, MAT.thatch);
-  for (let i = 0; i < 140; i++) { const a = R() * TAU, q = r * (0.75 + R() * 0.4); k.blade([Math.cos(a) * q, 0.12 + R() * 0.3, Math.sin(a) * q], [Math.cos(a) + R() - 0.5, 0.5, Math.sin(a) + R() - 0.5], 0.3, 5); }
-  if (dye != null) for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + 0.2; k.stone(Math.cos(a) * r * 1.4, 0.02, Math.sin(a) * r * 1.4, 0.3 + R() * 0.1, { det: 6, moss: 0.3, col: 0xa39f98 }); }
+  for (let i = 0; i < 140; i++) { const a = R() * TAU, q = r * (0.75 + R() * 0.4); k.blade([Math.cos(a) * q, 0.12 + R() * 0.3 + 0.6 * slope(a, q), Math.sin(a) * q], [Math.cos(a) + R() - 0.5, 0.5, Math.sin(a) + R() - 0.5], 0.3, 5); }
+  if (dye != null) for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + 0.2; k.stone(Math.cos(a) * r * 1.4, slope(a, r * 1.4) - 0.02, Math.sin(a) * r * 1.4, 0.3 + R() * 0.1, { det: 6, moss: 0.3, col: 0xa39f98 }); }
   k.pop();
 }
 function banner(k, x, z, h, col, s = 1) { // a tall pole with a leaf-shaped cloth, painted with an egg
@@ -270,7 +271,7 @@ export function buildVillage() {
     const k = new Kit(72), eg = [[0xf27b55, 0x9c2f2b], [0x57b9b1, 0x1f5f73], [0xf6cf62, 0xb8692b], [0xb9cf6b, 0x57802f], [0xe7dfcf, 0x6d6fa8]];
     NESTS.forEach((n, i) => { const y = height(n.x, n.z); nest(k, n.x, y, n.z, 1.15, 1); egg(k, n.x, y + 0.13, n.z, 1.12, eg[i][0], eg[i][1], 0.1); egg(k, n.x + 0.55, y + 0.12, n.z + 0.2, 0.62, eg[i][0], eg[i][1], 0.35); });
     for (const [a, h] of [[2.8, 1.3], [3.45, 1.7], [4.15, 1.2], [4.8, 1.55], [5.5, 1.25]]) { const x = Math.cos(a) * 9.6, z = Math.sin(a) * 9.6; k.stone(x, height(x, z) + h * 0.35, z, h * 0.78, { flat: 1.35, det: 13, sx: 0.8, moss: 0.5 }); }
-    for (const [x, z] of [[-2.2, 14.8], [2.4, 14.8]]) banner(k, x, z, 5.0, DYES[2]); add('egg ring', k); }
+    for (const [x, z] of [[-4.7, 14.8], [4.9, 14.8]]) banner(k, x, z, 5.0, DYES[2]); add('egg ring', k); }
   { // fields: heaped soil rows, cabbages, young grain, a scare-crow made of a sheaf
     const k = new Kit(83), R = k.R, cs = Math.cos(FIELD.r), sn = Math.sin(FIELD.r), w = (a, b) => [FIELD.x + a * cs - b * sn, FIELD.z + a * sn + b * cs];
     const strips = [[-15, -8.6, 0], [-7.0, -0.8, 1], [0.8, 7.0, 2], [8.6, 15, 0]];
@@ -324,7 +325,7 @@ export function buildVillage() {
     for (let i = 0; i < 40; i++) { const xx = -43 + i * 1.95; if (Math.abs(xx + 14) < 2.4 || Math.abs(xx - 18) < 2.2 || xx > 40) continue; const wob = 5 * (noise(xx * 0.05 + 12, -22 * 0.02) - 0.5), zz = -22 - wob; k.stone(xx, height(xx, zz) + 0.05, zz + R() * 0.8, 1.05 + R() * 0.6, { flat: 0.85, det: 12, moss: 0.55 }); if (R() < 0.6) k.stone(xx + 0.8, height(xx + 0.8, zz + 1.7) + 0.1, zz + 1.7, 0.55 + R() * 0.3, { det: 9 }); }
     for (let i = 0; i < 9; i++) { const zz = -18.6 - i * 0.85, wx = -12.4 - i * 0.2; k.board([wx - 1.7, height(wx, zz) + 0.1, zz], [wx + 1.7, height(wx, zz) + 0.1, zz], 0.8, 0.26, i % 2 ? W1 : W3, { seg: 10, edge: 0.5 }); }
     // way posts with lanterns
-    for (const [px, pz] of [[-3.2, 30], [20, -9.5], [-24, 5.5], [5.4, 90], [44, -4.5], [-17.8, -24.5]]) { const h = height(px, pz); k.log([px, h - 0.3, pz], [px + 0.12, h + 2.75, pz], 0.12, 0.09, W3); k.sweep([[px + 0.1, h + 2.6, pz], [px + 0.55, h + 2.85, pz], [px + 0.85, h + 2.7, pz]], () => [0.055, 0.06], W2); lantern(k, px + 0.85, h + 2.15, pz, 1.2); k.stone(px, h, pz, 0.35, { det: 7 }); }
+    for (const [px, pz] of [[-3.2, 30], [20, -9.5], [-24, 5.5], [4, 87.4], [44, -4.5], [-17.8, -24.5]]) { const h = height(px, pz); k.log([px, h - 0.3, pz], [px + 0.12, h + 2.75, pz], 0.12, 0.09, W3); k.sweep([[px + 0.1, h + 2.6, pz], [px + 0.55, h + 2.85, pz], [px + 0.85, h + 2.7, pz]], () => [0.055, 0.06], W2); lantern(k, px + 0.85, h + 2.15, pz, 1.2); k.stone(px, h, pz, 0.35, { det: 7 }); }
     // rocks scattered in the meadow
     for (let i = 0; i < 46; i++) { const a = R() * TAU, r = 45 + R() * 80, xx = Math.cos(a) * r, zz = Math.sin(a) * r, h = height(xx, zz); if (h < 0 || zz > 60) continue; if (PATHS.some(q => q.p.some(e => Math.hypot(e[0] - xx, e[1] - zz) < 3.5)) || Math.abs(xx - 39) < 19 && Math.abs(zz - 51) < 19 || Math.hypot(xx + 55, zz - 14) < 22 || Math.hypot(xx + 84, zz + 60) < 16) continue; const s = 0.5 + R() * R() * 1.7; k.stone(xx, h + s * 0.15, zz, s, { det: s > 1 ? 14 : 9 }); if (s > 0.9) k.stone(xx + s * 1.1, h, zz + s * 0.5, s * 0.5, { det: 8 }); }
     add('village props', k); }

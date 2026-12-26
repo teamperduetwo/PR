@@ -40,13 +40,13 @@ export function broadleaf(seed, o) {
   }
   // roots flare, trunk forks, limbs reach for the clumps
   g.tube(curve(V(0, -0.3, 0), V(-lean.x * 0.5, o.fork * 0.55, lean.z * 0.2), fork, 7), (t, a) => o.tr * lerp(1, 0.72, t) + o.tr * 0.95 * Math.exp(-t * 9) * (1 + 0.45 * Math.sin(a * 5 + seed)), o.seg, () => [0.5, 0.75, 1, 0]);
-  // a few heavy limbs first, then lighter ones that grow out of the nearest limb
+  // a few heavy limbs first (join: they start thin inside the trunk and swell as they leave it, so no edge shows), then lighter ones that grow out of the nearest limb
   const main = [], path = [];
   for (let i = 0; i < Math.min(o.mains ?? 5, cl.length); i++) {
     let best = null, bs = -1; for (const e of cl) { if (main.includes(e) || e.c.y < fork.y + 0.5) continue; const s = Math.min(6, ...main.map(q => q.c.distanceTo(e.c))) + 0.35 * R(); if (s > bs) { bs = s; best = e; } }
     if (!best) break; main.push(best);
-    const a = fork.clone().add(V(0, -0.25 * o.tr - R() * o.tr, 0)), m = a.clone().lerp(best.c, 0.45); m.y += (best.c.y - a.y) * (R() * 0.3 - 0.22);
-    const P = curve(a, m, best.c, 7); path.push(P); g.tube(P, t => o.tr * (lerp(0.62, 0.13, t ** 0.8) + 0.2 * Math.exp(-t * 14)), Math.max(5, o.seg - 3), t => [0.5, lerp(0.75, 0.4, t), 1, t * 0.25]);
+    const a = fork.clone().add(V(0, -0.25 * o.tr - R() * o.tr - (o.join ? 1.1 * o.tr : 0), 0)), m = a.clone().lerp(best.c, 0.45); m.y += (best.c.y - a.y) * (R() * 0.3 - 0.22);
+    const P = curve(a, m, best.c, 7); path.push(P); g.tube(P, t => o.tr * (o.join ? lerp(0.62, 0.13, t ** 0.8) * lerp(0.55, 1, smooth(0, 0.3, t)) : lerp(0.62, 0.13, t ** 0.8) + 0.2 * Math.exp(-t * 14)), Math.max(5, o.seg - 3), t => [0.5, lerp(0.75, 0.4, t), 1, t * 0.25]);
   }
   cl.forEach((e, i) => {
     if (main.includes(e) || i % o.limb) return;
@@ -100,7 +100,7 @@ export function makeSpecies() {
       [broadleaf(5, { ...OAK, n: 7, cr: 2.7, gap: 0.5, cards: 7, leaf: 2.7, flat: true, seg: 3, limb: 99, mains: 1, core: false }), broadleaf(6, { ...OAK, n: 4, cr: 3.1, gap: 0.42, cards: 5, leaf: 3.5, flat: true, seg: 3, limb: 99, mains: 0, core: false })],
       [spruce(5, { h: 13, r: 3.4, base: 1.2, layers: 7, boughs: 5, seg: 1, wide: 1.8 }), spruce(6, { h: 13.5, r: 3.6, base: 1.3, layers: 5, boughs: 4, seg: 1, wide: 2.3 })],
     ],
-    rowan: broadleaf(909, { h: 19, cy: 12.2, rx: 9.0, ry: 6.2, n: 52, cr: 2.2, gap: 0.54, cards: 56, leaf: 1.12, tr: 1.25, fork: 5.4, lean: 1.8, seg: 20, limb: 1, mains: 8, core: true, cells: 2 }),
+    rowan: broadleaf(909, { h: 19, cy: 12.2, rx: 9.0, ry: 6.2, n: 52, cr: 2.2, gap: 0.54, cards: 56, leaf: 1.12, tr: 1.25, fork: 5.4, lean: 1.8, seg: 20, limb: 1, mains: 8, join: true, core: true, cells: 2 }),
   };
 }
 
