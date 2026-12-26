@@ -119,7 +119,7 @@ function sunMap(size, half, cx, cz, uniT, uniM, only) {
   const old = [U.uShadow.value, U.uShadowFar.value]; U.uShadow.value = U.uShadowFar.value = blank; renderer.setRenderTarget(rt); renderer.clear(); renderer.render(S, c); renderer.setRenderTarget(null); [U.uShadow.value, U.uShadowFar.value] = old;
   U[uniT].value = rt.depthTexture; U[uniM].value = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(pv);
 }
-const blank = tex(new Uint8Array([255, 255, 255, 255]), 1, 1, THREE.RGBAFormat); U.uShadow.value = U.uShadowFar.value = blank; U.uCast.value ??= blank;
+const blank = tex(new Uint8Array([255, 255, 255, 255]), 1, 1, THREE.RGBAFormat); U.uShadow.value = U.uShadowFar.value = blank;
 sunMap(4096, 128, -4, -2, 'uShadow', 'uShadowM'); sunMap(2048, 330, 0, -40, 'uShadowFar', 'uShadowFarM', true);
 
 
