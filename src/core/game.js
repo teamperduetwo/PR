@@ -62,18 +62,21 @@ export class Game {
     this.input.onPress('Escape', () => this.#toggleMenu());
 
     if (this.options.has('skip')) {
-      await this.#enterVillage(this.#loadVillage(new Progress()));
+      const progress = new Progress();
+      const showProgress = setInterval(() => this.ui.setOpening(progress.value), 100);
+      await this.#enterVillage(this.#loadVillage(progress));
+      clearInterval(showProgress);
       return;
     }
 
-    const cinematic = await createPiece('cinematic', this.context, ignore);
+    const cinematic = await createPiece('cinematic', this.context, (value) => this.ui.setOpening(value));
     this.setStage(cinematic, profiles.cinematic);
     this.fadeTarget = 0;
-    await this.ui.title();
+    const start = await this.ui.title({ returning: this.save.dragons.length > 0, settings: this.save.settings });
     this.audio.unlock();
 
     VILLAGE_PIECES.forEach((name) => prefetchPiece(name, this.context.store));
-    await this.#playCinematic(cinematic);
+    if (start === 'film') await this.#playCinematic(cinematic);
 
     const loading = await createPiece('loading', this.context, ignore);
     cinematic.leave?.();
@@ -181,6 +184,7 @@ export class Game {
     this.village = stage;
     this.governor.reset();
     this.fadeTarget = 0;
+    this.ui.closeTitle();
     this.ui.showHud(true);
     stage.enter();
   }
