@@ -51,7 +51,11 @@ export async function create({ root }) {
     showHud(visible) { goal.hidden = !visible || !goal.textContent; },
     showControls(visible) { keys.hidden = !visible; },
     setGoal(text) { setText(goal, text); },
-    setPrompt(value) { setText(prompt, value && `${value.key}: ${value.text}`); },
+    /** { key, text, x, y, onPress }, with x and y in pixels on the screen, or null for none. */
+    setPrompt(value) {
+      setText(prompt, value && `${value.key}: ${value.text}`);
+      if (value) prompt.style.translate = `calc(${value.x}px - 50%) calc(${value.y}px - 100%)`;
+    },
     toast({ title: heading, text = '' }) {
       setText(toast, `${heading} ${text}`);
       clearTimeout(hideToast);
