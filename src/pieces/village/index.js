@@ -2,10 +2,12 @@ import { Color, Vector3 } from 'three';
 import { create as createValley } from './valley/village.js';
 
 const DEEPEST_WADE = 0.55;
+const CAMERA_CLEARING = 2.2;
 
 /** Connects the village thread's valley, in ./valley/, to the game. */
-export async function create({ renderer, onProgress }) {
-  const valley = await createValley({ renderer, onProgress });
+export async function create({ renderer, assets, quality, onProgress }) {
+  const [gi, ao] = await Promise.all([assets.binary('village/gi.bin'), assets.binary('village/ao.bin')]);
+  const valley = await createValley({ renderer, onProgress, quality, bake: { gi, ao } });
   const { heightAt, waterLevel, environment } = valley;
 
   return {
@@ -39,7 +41,15 @@ export async function create({ renderer, onProgress }) {
       highlightTint: [1, 1, 1],
       vignette: 0.2,
     },
-    update(dt, t, { camera }) { valley.update(dt, t, camera.position); },
+    setMovingShadow(depthTexture, matrix) {
+      valley.uniforms.uCast.value = depthTexture;
+      valley.uniforms.uCastM.value = matrix;
+    },
+    update(dt, t, { camera, walkers }) {
+      // Wheat bends away from everyone who walks through it, and from the camera.
+      valley.setParting([...walkers, { x: camera.position.x, z: camera.position.z, radius: CAMERA_CLEARING }]);
+      valley.update(dt, t, camera.position);
+    },
     dispose: valley.dispose,
   };
 }
