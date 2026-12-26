@@ -1,5 +1,8 @@
 # Working on the game
 
+**Read [elijah's own messages](../original/messages.md) first.** They are the human source of what this
+game should be, and they rank above this guide and every other document written by an AI.
+
 An original dragon-raising game for desktop browsers, for players of 13 and up. How it looks is
 its main selling point. Read [CONVENTIONS.md](CONVENTIONS.md) for scale, colour, light and budgets.
 Read [STYLE.md](STYLE.md) before you make or change anything that players see.
