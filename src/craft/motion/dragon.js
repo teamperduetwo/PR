@@ -97,7 +97,7 @@ export class DragonMotion {
       bend: 0.5, damping: 5, heightAt, thickness: (k) => this.legLength * (0.3 - 0.1 * k), seed,
     });
 
-    this.gait = { ...GAITS.walk, offsets: [...GAITS.walk.offsets], rate: 1, restless: this.legLength * 0.2 };
+    this.gait = { ...GAITS.walk, offsets: [...GAITS.walk.offsets], rate: 1, restless: this.legLength * 0.2, stretch: this.legLength * 0.75 };
     this.motion = { speed: 0, flying: false };
     this.toModel = new Matrix4();
     this.last = object.position.clone();
@@ -422,7 +422,7 @@ export class DragonMotion {
       if (foot.swing < 0) sink = Math.max(sink, rig.shortfall(leg.top, leg.ankle, leg.reach));
     });
     if (sink > 0) {
-      rig.moved[this.hips].y -= sink * planted;
+      rig.moved[this.hips].y -= Math.min(sink, this.legLength * 0.22) * planted;
       rig.solve();
     }
 
