@@ -81,7 +81,7 @@ export class Fight {
     const kind = dragonById[id];
     const full = clan.bonuses.fullWing ? 1.06 : 1;
     const hp = kind.hp * full;
-    const stone = clan.level.stone === 4 ? 0.18 : clan.level.stone ? 0.08 : 0;
+    const stone = clan.level.stone === 4 ? 0.2 : clan.level.stone ? 0.08 : 0;
     this.dragons.push({
       index: this.dragons.length, kind, clan, order, x, z,
       vx: 0, vz: 0, faceX: -x, faceZ: -z,
@@ -401,7 +401,7 @@ export class Fight {
     if (target.clan.level.meadow === 4 && this.inTallWheat(target)) amount *= 0.75;
     if (target.tauntGuard > 0) amount *= 0.65;
     if ((target.clan === this.holder || target.order === 'guard') && length(target.x, target.z) < this.rules.sleeperRadius) amount *= 1 - this.rules.holdShelter;
-    if (clan?.level?.frost === 4 && target.chill > 0) amount *= 1.12;
+    if (clan?.level?.frost === 4 && target.chill > 0) amount *= 1.06;
     const blocked = Math.min(target.shield, amount);
     target.shield -= blocked;
     target.hp -= amount - blocked;
@@ -454,7 +454,7 @@ export class Fight {
   }
 
   chill(target, seconds, by, link = -1) {
-    const longer = by.clan.level.frost ? 1.5 : 1;
+    const longer = by.clan.level.frost ? 1.33 : 1;
     if (target.wet > 0 && target.iceSafe <= 0) {
       this.react('icebound', by, link, target.wetLink, target.x, target.z);
       target.stun = Math.max(target.stun, 1.4);
@@ -498,7 +498,7 @@ export class Fight {
         }
       }
       at = next;
-      amount *= 0.85;
+      amount *= at?.wet > 0 ? 0.85 : 0.45;
     }
   }
 
@@ -747,7 +747,7 @@ export class Fight {
     const frost = this.links[this.ice[cell] > 0 ? this.iceLink[cell] : -1];
     if (!kind.fly && frost && frost.clan !== clan.id && frost.clan >= 0 && kind.type !== 'frost') dragon.chill = Math.max(dragon.chill, 0.3);
     if (clan.level.tide && (this.isWater(cell) || this.wet[cell] > 0)) this.heal(dragon, dragon.full * 0.015 * dt, dragon);
-    if (clan.level.meadow && this.land.wheat[cell] > 0.5) this.heal(dragon, dragon.full * 0.04 * dt, dragon);
+    if (clan.level.meadow && this.land.wheat[cell] > 0.5) this.heal(dragon, dragon.full * 0.05 * dt, dragon);
   }
 
   /** Anything burning nearby keeps the cold off. */
@@ -786,7 +786,7 @@ export class Fight {
       if (other === dragon.target) score -= 1.5;
       if (order === 'guard' && length(other.x, other.z) > 10 && away > kind.range + 1) continue;
       if (order === 'watch' && away > kind.range + 2 && length(other.x - friends.x, other.z - friends.z) > 9) continue;
-      if (order === 'flank') score = away * 0.9 + other.full / 260;
+      if (order === 'flank') score = away + other.full / 420;
       if (clan.horn && length(other.x - clan.horn.x, other.z - clan.horn.z) < 7) score -= 8;
       if (score < bestScore) {
         bestScore = score;

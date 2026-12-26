@@ -11,7 +11,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // bake: optional { gi, ao } as ArrayBuffers (assets/gi.bin and ao.bin); without it the text copy in bake.js is loaded.
 // quality: 'low' | 'medium' | 'high' changes how much grass and how many trees are drawn.
-export async function create({ renderer, onProgress = () => {}, bake: baked = null, painted = null, quality = 'high' }) {
+export async function create({ renderer, onProgress = () => {}, bake: baked = null, quality = 'high' }) {
 const QK = { low: 0.45, medium: 0.72, high: 1 }[quality] ?? 1;
 const object = new THREE.Group(); object.name = 'village';
 const step = async (label, pct) => { onProgress(pct / 100, label); await new Promise(r => setTimeout(r, 0)); };
@@ -43,7 +43,7 @@ const terrain = terrainMat();
   set(g, new THREE.Float32BufferAttribute(fp, 3), new THREE.Float32BufferAttribute(fn, 3), new THREE.Float32BufferAttribute(ff, 1)); g.setIndex(fi); const m = new THREE.Mesh(g, terrain); m.frustumCulled = false; object.add(m);
 }
 await step('Raising the hall', 34);
-const village = buildVillage(), pm = propMat(painted), strands = { p: [], d: [], q: [] }, props = []; let off = 0; const giAll = bake ? unb(bake.GI) : null, SR = rng(6);
+const village = buildVillage(), pm = propMat(), strands = { p: [], d: [], q: [] }, props = []; let off = 0; const giAll = bake ? unb(bake.GI) : null, SR = rng(6);
 for (const { name, k } of village) {
   const g = k.geometry(), n = k.p.length / 3; g.setAttribute('gi', new THREE.BufferAttribute(giAll && giAll.length >= (off + n) * 3 ? giAll.slice(off * 3, (off + n) * 3) : new Uint8Array(n * 3).fill(150), 3, true)); off += n;
   const m = new THREE.Mesh(g, pm); m.name = name; g.computeBoundingSphere(); object.add(m); props.push(m);

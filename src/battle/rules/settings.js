@@ -25,7 +25,7 @@ export const RULES = {
   cold: [10, 13, 17, 21, 25, 30],
   yieldCost: [3, 4, 5, 6, 7, 8],
   bounty: { warmest: 8, other: 6, coldest: 4 },
-  holdWarmth: 1.8, // for each second on the Sleeper's ground
+  holdWarmth: 2.6, // for each second on the Sleeper's ground
   holdShelter: 0.4, // how much less damage the holders take there
   sleeperRadius: 7,
   breathAfter: 8, // seconds of holding before the Sleeper breathes for a clan

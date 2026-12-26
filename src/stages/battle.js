@@ -3,7 +3,6 @@ import { Keeper } from '../battle/rules/keeper.js';
 import { afterMatch, keeperSkill } from '../battle/rules/ladder.js';
 import { DRAGONS, dragonById } from '../battle/rules/dragons.js';
 import { CARDS } from '../battle/rules/cards.js';
-import { SPRING } from '../battle/rules/land.js';
 import { Match, checkDeck } from '../battle/rules/match.js';
 import { REACTION_NAMES, tellFight } from '../battle/rules/story.js';
 import { Beasts } from '../battle/view/beasts.js';
@@ -27,11 +26,11 @@ const ORDER_KEYS = ['guard', 'hunt', 'flank', 'watch'];
 const FIRST_ORDER = { guard: 'guard', striker: 'hunt', caller: 'watch' };
 const SHOT_COLOR = { ember: INK.fire[1], frost: '#d5e8ec', storm: INK.bolt, stone: '#a79b83', tide: '#7fa9a4', meadow: '#d9b566' };
 
-/** A still evening over the valley floor: low warm sun, cool shade, dark hills. */
-const EVENING = {
-  sunDirection: new Vector3(-0.55, 0.62, 0.42).normalize(), sunColor: new Color('#ffdca6'), sunIntensity: 3.1,
-  skyColor: new Color('#8ea0b0'), groundColor: new Color('#4a3f33'), ambientIntensity: 1.25,
-  fogColor: new Color('#232b2f'), fogDensity: 0.0052,
+/** The village's hazy golden afternoon, seen from the valley floor. */
+const AFTERNOON = {
+  sunDirection: new Vector3(-0.62, 0.56, 0.5).normalize(), sunColor: new Color('#ffe3b0'), sunIntensity: 3.0,
+  skyColor: new Color('#cfe0ea'), groundColor: new Color('#a89a5c'), ambientIntensity: 1.7,
+  fogColor: new Color('#dcdcc4'), fogDensity: 0.0042,
 };
 
 /**
@@ -52,7 +51,7 @@ export class BattleStage {
   constructor({ context, look, input, ui, save, onSave, onLeave }) {
     Object.assign(this, { context, look, input, ui, save, onSave, onLeave });
     this.envBefore = {};
-    for (const [name, value] of Object.entries(EVENING)) {
+    for (const [name, value] of Object.entries(AFTERNOON)) {
       const { env } = context;
       this.envBefore[name] = value.isColor || value.isVector3 ? env[name].clone() : env[name];
       if (value.isColor || value.isVector3) env[name].copy(value);
@@ -106,7 +105,7 @@ export class BattleStage {
     const skill = kind === 'lesson' ? 0 : kind === 'ranked' ? keeperSkill(ranked.points) : 0.5;
     const own = kind === 'lesson' || checkDeck(battle) ? STARTER : battle;
     this.kind = kind;
-    this.keepers = Array.from({ length: count }, (_, i) => new Keeper({ seed: seed + i * 7919, skill: i === YOU ? 0.9 : skill }));
+    this.keepers = Array.from({ length: count }, (_, i) => new Keeper({ seed: seed + i * 7919, skill: i === YOU ? 0.9 : skill, gentle: kind === 'lesson' && i !== YOU }));
     return new Match({
       seed,
       clans: this.keepers.map((keeper, i) => ({ name: NAMES[i], ...(i === YOU ? { deck: [...own.deck], hand: [...own.hand] } : keeper.makeDeck()) })),
@@ -150,13 +149,15 @@ export class BattleStage {
   #showHall() {
     const { battle, ranked } = this.save;
     this.pack.clear();
-    this.actors = [this.#stand(this.chosen, 0, SPRING.outer + 4, 0)];
-    this.pack.add(this.actors[0], YOU);
-    const heading = Math.atan2(this.actors[0].x, this.actors[0].z) + 0.75;
-    this.actors[0].faceX = Math.sin(heading + 0.35);
-    this.actors[0].faceZ = Math.cos(heading + 0.35);
-    this.pack.figures[0].heading = heading + 0.35;
-    this.view.frame(this.actors[0].x, this.actors[0].z, 11.5, heading, 0.4);
+    this.pack.quiet = true;
+    // In front of the Sleeper, with the sun behind the camera.
+    const heading = -0.62;
+    this.actors = [this.#stand(this.chosen, Math.sin(heading) * 5.6, Math.cos(heading) * 5.6, 0)];
+    const [actor] = this.actors;
+    actor.faceX = Math.sin(heading + 0.7);
+    actor.faceZ = Math.cos(heading + 0.7);
+    this.pack.add(actor, YOU).heading = heading + 0.7;
+    this.view.frame(actor.x, actor.z, 12.5, heading, 0.3, actor.kind.fly ? 3.4 : 0.9);
     const problem = checkDeck(battle);
     this.screens.hall({
       ...battle, chosen: this.chosen, points: ranked.points,
@@ -205,13 +206,13 @@ export class BattleStage {
     this.#frameCamp();
     this.view.resetView();
     this.#showPlan();
-    if (this.step) this.step = match.round === 0 ? 'pick' : match.round === 1 ? 'wind' : match.round === 2 ? 'bonus' : null;
+    if (this.kind === 'lesson') this.step = match.round === 0 ? 'pick' : match.round === 1 ? 'wind' : match.round === 2 ? 'bonus' : null;
     this.#teach();
   }
 
   #frameCamp() {
     const camp = this.match.camp(YOU);
-    this.view.frame(camp.x * 0.66, camp.z * 0.66, 33, Math.atan2(camp.x, camp.z), 0.8);
+    this.view.frame(camp.x * 0.86, camp.z * 0.86, 34, Math.atan2(camp.x, camp.z), 0.8);
     this.ground.uniforms.zone.value.set(camp.x, camp.z, this.match.rules.campReach, 1);
   }
 
@@ -272,6 +273,7 @@ export class BattleStage {
     this.phase = 'fight';
     this.horn = 'ready';
     this.sinceStep = 0;
+    this.hurry = false;
     this.quiet = 0;
     this.chosen = null;
     pack.clear();
@@ -279,7 +281,7 @@ export class BattleStage {
     this.actors.forEach((dragon) => pack.add(dragon, dragon.clan.id).mark(dragon));
     this.ground.uniforms.zone.value.w = 0;
     this.landmarks.arrange(match);
-    if (this.step) this.step = match.round === 0 && match.rules.horn ? 'horn' : null;
+    if (this.kind === 'lesson') this.step = match.round === 0 && match.rules.horn ? 'horn' : null;
     this.#teach();
     this.#showFight();
   }
@@ -291,7 +293,7 @@ export class BattleStage {
 
   #stepFight(dt) {
     const { fight, match, pack } = this;
-    this.sinceStep += dt;
+    this.sinceStep += this.hurry ? dt * 8 : dt;
     const { tick } = fight.rules;
     while (this.sinceStep >= tick && !fight.over) {
       this.sinceStep -= tick;
@@ -499,6 +501,7 @@ export class BattleStage {
       },
       ready: () => this.#ready(),
       horn: () => this.#aimHorn(),
+      hurry: () => { this.hurry = true; },
       play: () => { this.card = this.card === id ? null : id; this.#showRecap(); },
       next: () => this.#next(),
       watch: () => { this.screens.clear(); if (this.match.phase === 'cards') this.#watchOn(); },
@@ -648,7 +651,7 @@ export class BattleStage {
     shown.y += (wind.z - shown.y) * turning;
     env.wind.copy(shown).multiplyScalar(2.6 * (fight?.gust ?? match.gust));
 
-    const resting = this.phase === 'hall' ? match.land.radius : fight?.open ?? match.open;
+    const resting = this.phase === 'hall' ? match.land.radius + 90 : fight?.open ?? match.open;
     ground.setOpen(resting, dt);
     ground.sync(fight, dt);
     const holder = fight?.holder;

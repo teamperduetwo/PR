@@ -64,40 +64,11 @@ export function material(o) {
   m.uniforms = { ...U, ...(o.uniforms || {}) }; m.toneMapped = false; if (o.a2c) m.alphaToCoverage = true; return m;
 }
 
-// The Surface team's painted timber, thatch and stone, laid over the vertex colours. Each picture is divided
-// by its own average, so the village keeps its palette and gains the brushwork, relief and dark gaps.
-const PAINTED = /* glsl */`
-uniform sampler2D uTimber, uTimberD, uThatch, uThatchD, uStone, uStoneD; uniform vec3 uTimberK, uThatchK, uStoneK; uniform vec3 uMetres;
-struct Paint { vec3 tone; vec3 tilt; float rough; float h; };
-void lay(sampler2D colour, sampler2D data, vec3 even, vec2 q, vec2 qx, vec2 qy, vec3 px, vec3 py, float w, inout Paint o){
-  if(w<.01) return; vec4 d=textureGrad(data,q,qx,qy); vec2 n=d.xy*2.-1.; float s=qx.x*qy.y-qx.y*qy.x<0.?-1.:1.;
-  vec3 T=normalize((px*qy.y-py*qx.y)*s+1e-9), B=normalize((py*qx.x-px*qy.x)*s+1e-9);
-  o.tone+=textureGrad(colour,q,qx,qy).rgb*even*w; o.tilt+=(T*n.x+B*n.y)*w; o.rough+=d.z*w; o.h+=d.w*w; }
-Paint paintAt(float id, vec3 P, vec3 N, vec2 g, vec2 gx, vec2 gy, vec3 px, vec3 py){
-  Paint o=Paint(vec3(0.),vec3(0.),0.,0.);
-  if(id==1.){ float m=1./uMetres.x; lay(uTimber,uTimberD,uTimberK,g*m,gx*m,gy*m,px,py,1.,o); }
-  else if(id==2.){ float m=1./uMetres.y; vec2 k=vec2(1.,1.35)*m; lay(uThatch,uThatchD,uThatchK,vec2(g.x,P.y)*k,vec2(gx.x,px.y)*k,vec2(gy.x,py.y)*k,px,py,1.,o); }
-  else { float m=1./uMetres.z; vec3 w=pow(abs(N),vec3(8.)); w/=w.x+w.y+w.z;
-    lay(uStone,uStoneD,uStoneK,P.xy*m,px.xy*m,py.xy*m,px,py,w.z,o); lay(uStone,uStoneD,uStoneK,P.xz*m+.4,px.xz*m,py.xz*m,px,py,w.y,o); lay(uStone,uStoneD,uStoneK,P.zy*m+.7,px.zy*m,py.zy*m,px,py,w.x,o); }
-  return o; }
-`;
-const paintedUniforms = p => { const even = s => new THREE.Vector3(...s.mean.map(v => 1 / v)); return {
-  uTimber: { value: p.timber.color }, uTimberD: { value: p.timber.data }, uTimberK: { value: even(p.timber) },
-  uThatch: { value: p.thatch.color }, uThatchD: { value: p.thatch.data }, uThatchK: { value: even(p.thatch) },
-  uStone: { value: p.stone.color }, uStoneD: { value: p.stone.data }, uStoneK: { value: even(p.stone) },
-  uMetres: { value: new THREE.Vector3(p.timber.metres, p.thatch.metres, p.stone.metres * 0.6) } }; };
-
-export const propMat = (painted = null) => material({ side: THREE.DoubleSide, defines: painted ? { PAINTED: 1 } : {}, uniforms: painted ? paintedUniforms(painted) : {}, vs: /* glsl */`
+export const propMat = () => material({ side: THREE.DoubleSide, vs: /* glsl */`
 attribute vec3 color, gi; attribute vec4 aux; varying vec3 vC, vG, vN, vP; varying vec4 vA;
 void main(){ vC=color; vG=gi*gi*${GI_SCALE.toFixed(2)}; vA=aux; vN=normal; vec3 p=position; if(aux.x>4.5&&aux.x<5.5||aux.x>6.5&&aux.x<7.5){ float w=sin(uTime*2.1+p.x*1.7+p.y*2.6)*.5+sin(uTime*3.3+p.y*4.)*.25; p.z+=w*.1*sat(aux.w<.01?aux.z:0.)*uWind*(aux.z<1.001?1.:0.); } vP=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`, fs: /* glsl */`
-${painted ? PAINTED : ''}
 varying vec3 vC, vG, vN, vP; varying vec4 vA;
-void main(){ vec2 gx=dFdx(vA.yz), gy=dFdy(vA.yz); vec3 px=dFdx(vP), py=dFdy(vP); float open=1., id=floor(vA.x+.5); vec3 a=vC, N=normalize(vN), V=normalize(vP-cameraPosition); vec2 g=vA.yz; float spec=0.; vec3 glint=vec3(0.);
-#ifdef PAINTED
-  if(id>=1.&&id<=3.){ Paint o=paintAt(id,vP,N,g,gx,gy,px,py); if(id==3.) o.tone=mix(vec3(1.),o.tone,.7); float k=texture2D(uNoise,id==1.?g*vec2(.10,.33):vP.xz*.16+vP.y*.11).g;
-    a*=o.tone*mix(vec3(.86,.90,.98),vec3(1.10,1.03,.94),k); N=normalize(N+o.tilt); open=mix(.62,1.,smoothstep(.0,.6,o.h)); spec=id==2.?.02:.10*(1.-o.rough); }
-  else
-#endif
+void main(){ float id=floor(vA.x+.5); vec3 a=vC, N=normalize(vN), V=normalize(vP-cameraPosition); vec2 g=vA.yz; float spec=0.; vec3 glint=vec3(0.);
   if(id==1.){ float s=texture2D(uNoise, vec2(g.x*.045, g.y*.62)).b, f=texture2D(uNoise, vec2(g.x*.16,g.y*1.6)).b, k=texture2D(uNoise,g*vec2(.10,.33)).g; float line=smoothstep(.36,.27,s); a*=.80+.42*s; a=mix(a,a*vec3(.44,.36,.36),line*.75); a=mix(a,a*1.28+.012,smoothstep(.6,.8,f)*.42); a*=mix(vec3(.86,.9,1.),vec3(1.12,1.02,.9),k); spec=.05; }
   else if(id==2.){ float s=texture2D(uNoise, vec2(g.y*.10, g.x*1.1)).b; a*=.72+.56*s; }
   else if(id==3.){ float n=texture2D(uNoise,vP.xz*.16+vP.y*.11).g, f=texture2D(uNoise,(vP.xy+vP.zz)*.5).r; a*=mix(vec3(.80,.84,.95),vec3(1.12,1.07,.98),n); a*=.92+.18*f; spec=.03; }
@@ -106,7 +77,7 @@ void main(){ vec2 gx=dFdx(vA.yz), gy=dFdy(vA.yz); vec3 px=dFdx(vP), py=dFdy(vP);
   else if(id==6.){ a*=.72+.55*texture2D(uNoise,vP.xz*.55).r; glint=flecks(vP.xz*1.0+vP.y*.7,V,1.)*(1.-smoothstep(16.,42.,length(vP-cameraPosition))); }
   else if(id>=7.){ float sx=id<7.5?.30:.36, sy=id<7.5?.165:.36; vec2 e=vec2((g.x-.5)/sx,(g.y-.4)/sy); e.x*=1.+.16*-e.y; float r=length(e), fw=fwidth(r)+.01; float ring=smoothstep(fw,0.,abs(r-.86)-.13), yolk=smoothstep(fw,-fw,r-.42); float bd=id<7.5?max(smoothstep(.405,.415,abs(g.x-.5)),smoothstep(.035,.025,g.y)):0.; a=mix(a*mix(1.,.72,g.y),vec3(.95,.82,.58),max(max(ring,yolk),bd)); a*=.9+.2*texture2D(uNoise,g*vec2(5.,9.)).r; }
   if(uClay>.5) a=vec3(.56,.52,.48);
-  float sh=shadowAt(vP+N*.06,2.4)*cloudShade(vP); vec3 c=lightIt(a,N,V,vG*open,sh,.22,.5);
+  float sh=shadowAt(vP+N*.06,2.4)*cloudShade(vP); vec3 c=lightIt(a,N,V,vG,sh,.22,.5);
   if(id==5.||id==7.) c+=a*SUN*.32*sat(-dot(N,uSun))*sh; vec3 H=normalize(uSun-V); c+=SUN*spec*pow(sat(dot(N,H)),24.)*sh;
   c+=vC*vA.w*(uClay>.5?.3:1.)+glint*(.35+.65*sh)*(1.-uClay); gl_FragColor=vec4(haze(c,vP),1.); }` });
 

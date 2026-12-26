@@ -1,12 +1,11 @@
 import {
-  CanvasTexture, Color, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshToonMaterial, Object3D, PlaneGeometry,
-  SRGBColorSpace, ShaderMaterial,
+  BufferAttribute, CanvasTexture, Color, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, Mesh, Object3D, PlaneGeometry,
+  SRGBColorSpace, ShaderMaterial, Vector3,
 } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { createTree, TREE_COLORS } from './tree.js';
 import { sculptSleeper } from './beasts.js';
-import { CLAN_STYLE, INK, NOISE, lightRamp } from './style.js';
-
-const toon = (options) => new MeshToonMaterial({ gradientMap: lightRamp(), ...options });
+import { CLAN_STYLE, INK, NOISE, matte } from './style.js';
 
 /** A clan's camp: a tall banner and the fire that is its life in the match. */
 class Camp {
@@ -50,23 +49,48 @@ export class Landmarks {
     });
 
     const stones = ground.land.stones.slice(1);
-    this.stones = new InstancedMesh(createStone(), toon({ color: '#6d675a' }), stones.length);
+    this.stones = new InstancedMesh(createStone(), matte({ vertexColors: true }), stones.length);
     const helper = new Object3D();
     stones.forEach(({ x, z, radius }, i) => {
       helper.position.set(x, ground.heightAt(x, z) - 0.25, z);
       helper.rotation.set(0.05 * Math.sin(i * 5), i * 2.4, 0.09 * Math.cos(i * 3));
-      helper.scale.set(radius, radius * (1.7 + 0.5 * Math.sin(i * 7)), radius);
+      helper.scale.set(radius, radius * (1.25 + 0.3 * Math.sin(i * 7)), radius);
       helper.updateMatrix();
       this.stones.setMatrixAt(i, helper.matrix);
     });
     this.stones.castShadow = this.stones.receiveShadow = true;
     this.stones.frustumCulled = false;
 
-    this.sleeper = new Mesh(sculptSleeper(), toon({ vertexColors: true, emissive: '#000000' }));
+    this.trees = this.#plantTrees();
+    this.sleeper = new Mesh(sculptSleeper(), matte({ vertexColors: true, emissive: '#000000' }));
     this.sleeper.castShadow = this.sleeper.receiveShadow = true;
     this.sleeper.position.y = ground.heightAt(0, 0) - 0.25;
     this.breath = 0;
-    this.object.add(this.stones, this.sleeper);
+    this.object.add(this.stones, this.trees, this.sleeper);
+  }
+
+  /** Woods on the slopes around the valley, thicker further out. */
+  #plantTrees() {
+    const count = 90;
+    const trees = new InstancedMesh(createTree(), matte({ vertexColors: true }), count);
+    const helper = new Object3D();
+    const color = new Color();
+    for (let i = 0; i < count; i += 1) {
+      const angle = i * 2.39996;
+      const away = this.ground.land.radius + 12 + 42 * Math.sqrt((i + 0.5) / count);
+      const x = Math.sin(angle) * away;
+      const z = Math.cos(angle) * away;
+      const size = 1.5 + 0.8 * Math.abs(Math.sin(i * 7.3));
+      helper.position.set(x, this.ground.surfaceAt(x, z) - 0.2, z);
+      helper.rotation.set(0.05 * Math.sin(i), i * 1.7, 0.05 * Math.cos(i * 2));
+      helper.scale.set(size, size * (0.9 + 0.3 * Math.abs(Math.sin(i * 3.1))), size);
+      helper.updateMatrix();
+      trees.setMatrixAt(i, helper.matrix);
+      trees.setColorAt(i, color.set(TREE_COLORS[i === 17 ? 3 : i % 7 === 0 ? 2 : i % 2]));
+    }
+    trees.castShadow = trees.receiveShadow = true;
+    trees.frustumCulled = false;
+    return trees;
   }
 
   /** Moves the camps in with the frost and sets how high their fires burn. */
@@ -98,11 +122,12 @@ export class Landmarks {
   dispose() {
     this.camps.forEach((camp) => camp.dispose());
     Object.values(this.parts).forEach((part) => part.dispose());
-    for (const mesh of [this.stones, this.sleeper]) {
+    for (const mesh of [this.stones, this.trees, this.sleeper]) {
       mesh.geometry.dispose();
       mesh.material.dispose();
     }
     this.stones.dispose();
+    this.trees.dispose();
   }
 }
 
@@ -115,20 +140,33 @@ function createParts() {
     ...[-2.6, 2.4, 3.1].map((x, i) => pole(x, -1.3 - i * 0.2, 1.3 + i * 0.25, 0.12)),
   ]);
   return {
-    posts, wood: toon({ color: '#4a3625' }),
+    posts, wood: matte({ color: INK.timber }),
     cloth: new PlaneGeometry(1.25, 2.5, 6, 10).translate(0, 3.2, 0.09),
     flame: new PlaneGeometry(2.2, 3.4, 1, 1).translate(0, 1.7, 0),
   };
 }
 
+/** A boulder worn from a block: broad flat faces with soft, rounded edges between them. */
 function createStone() {
-  const stone = new IcosahedronGeometry(1, 1).toNonIndexed();
+  const stone = mergeVertices(new IcosahedronGeometry(1, 6).deleteAttribute('uv').deleteAttribute('normal'));
   const { position } = stone.attributes;
+  const cuts = [[0.1, 1, 0.15, 0.66], [0.9, 0.35, 0.2, 0.68], [-0.8, 0.4, 0.45, 0.66], [0.15, 0.3, 0.95, 0.7], [-0.25, 0.2, -0.95, 0.68], [0.65, 0.1, -0.75, 0.72]];
+  const colors = new Float32Array(position.count * 3);
+  const low = new Color('#8d8778');
+  const tone = new Color();
   for (let i = 0; i < position.count; i += 1) {
-    const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
-    const uneven = 1 + 0.12 * Math.sin(x * 7 + y * 3) * Math.cos(z * 6);
-    position.setXYZ(i, x * uneven * (1 - y * 0.18), y * 0.75 + 0.7, z * uneven * (1 - y * 0.18));
+    const p = new Vector3().fromBufferAttribute(position, i);
+    let edges = 0;
+    for (const [x, y, z, limit] of cuts) {
+      const face = new Vector3(x, y, z).normalize();
+      const over = p.dot(face) - limit;
+      if (over > 0) p.addScaledVector(face, -over * 0.9);
+      if (Math.abs(over) < 0.05) edges = 1;
+    }
+    position.setXYZ(i, p.x * 1.15, p.y + 0.35, p.z * 1.15);
+    tone.lerpColors(low, new Color('#c9cdd0'), Math.min(1, Math.max(0, p.y + 0.4)) * 0.75 + edges * 0.25).toArray(colors, i * 3);
   }
+  stone.setAttribute('color', new BufferAttribute(colors, 3));
   stone.computeVertexNormals();
   return stone;
 }
@@ -147,7 +185,7 @@ function bannerMaterial(clan, time) {
   c.lineTo(64, 214);
   c.lineTo(0, 256);
   c.fill();
-  c.fillStyle = '#17130f';
+  c.fillStyle = '#3a2618';
   c.fillRect(0, 0, 128, 14);
   c.fillRect(0, 22, 128, 4);
   c.translate(16, 62);
@@ -155,7 +193,7 @@ function bannerMaterial(clan, time) {
   c.fill(new Path2D(mark));
   const map = new CanvasTexture(canvas);
   map.colorSpace = SRGBColorSpace;
-  const material = toon({ map, alphaTest: 0.5, side: DoubleSide });
+  const material = matte({ map, alphaTest: 0.5, side: DoubleSide });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.time = time;
     shader.vertexShader = shader.vertexShader
@@ -177,12 +215,12 @@ function campfireMaterial(time) {
       varying vec2 vUv; uniform float time, warmth; uniform vec3 dark, mid, core;
       ${NOISE}
       void main() {
-        float t = floor(time * 14.0) / 14.0;
+        float t = time;
         float lick = noise21(vec2(vUv.x * 4.0, vUv.y * 2.4 - t * 2.8));
-        float x = abs(vUv.x - 0.5 + (lick - 0.5) * 0.35 * vUv.y) * 2.0;
-        float body = 1.0 - x - pow(vUv.y, 1.2) * (0.65 + lick * 0.6);
+        float x = abs(vUv.x - 0.5 + (lick - 0.5) * 0.5 * vUv.y) * 2.0;
+        float body = 0.8 * pow(1.0 - vUv.y, 0.75) * (0.5 + 0.5 * smoothstep(0.0, 0.28, vUv.y)) - x - 0.35 * (lick - 0.4) * vUv.y;
         if (body < 0.02 || warmth < 0.02) discard;
-        gl_FragColor = vec4(body > 0.5 ? core * 1.9 : body > 0.22 ? mid * 1.5 : dark, 1.0);
+        gl_FragColor = vec4(mix(mix(dark, mid * 1.4, smoothstep(0.08, 0.3, body)), core * 1.7, smoothstep(0.35, 0.62, body)), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

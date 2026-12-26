@@ -1,9 +1,9 @@
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, Color, ConeGeometry, DoubleSide, DynamicDrawUsage, Group,
-  InstancedBufferAttribute, InstancedMesh, Mesh, MeshBasicMaterial, MeshToonMaterial, NormalBlending, Object3D, PlaneGeometry,
+  InstancedBufferAttribute, InstancedMesh, Mesh, MeshBasicMaterial, NormalBlending, Object3D, PlaneGeometry,
   Quaternion, RingGeometry, ShaderMaterial, Vector3,
 } from 'three';
-import { INK, NOISE, lightRamp } from './style.js';
+import { INK, NOISE, matte } from './style.js';
 
 const SHAPES = 48;
 const BANK_STONES = 220;
@@ -64,7 +64,7 @@ export class Effects {
 
   /** The low ridge of turned earth beside each furrow. */
   #createBanks() {
-    const material = new MeshToonMaterial({ color: '#4a3a2b', gradientMap: lightRamp() });
+    const material = matte({ color: '#8f6a42' });
     const mesh = new InstancedMesh(new ConeGeometry(0.62, 0.75, 5).toNonIndexed(), material, BANK_STONES);
     mesh.geometry.computeVertexNormals();
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);
@@ -236,12 +236,12 @@ function flameMaterial(uniforms) {
       varying vec2 vUv; varying float vSeed, vAmount; uniform float time; uniform vec3 dark, mid, core;
       ${NOISE}
       void main() {
-        float t = floor(time * 14.0) / 14.0; // held frames, like drawn fire
+        float t = time;
         float lick = noise21(vec2(vUv.x * 3.5 + vSeed * 20.0, vUv.y * 2.2 - t * 3.2 + vSeed * 9.0));
-        float x = abs(vUv.x - 0.5 + (lick - 0.5) * 0.35 * vUv.y) * 2.0;
-        float body = 1.0 - x - pow(vUv.y, 1.3) * (0.75 + lick * 0.6);
+        float x = abs(vUv.x - 0.5 + (lick - 0.5) * 0.5 * vUv.y) * 2.0;
+        float body = 0.8 * pow(1.0 - vUv.y, 0.75) * (0.5 + 0.5 * smoothstep(0.0, 0.28, vUv.y)) - x - 0.35 * (lick - 0.4) * vUv.y;
         if (body < 0.02) discard;
-        gl_FragColor = vec4(body > 0.52 ? core * 1.9 : body > 0.22 ? mid * 1.5 : dark, 1.0);
+        gl_FragColor = vec4(mix(mix(dark, mid * 1.4, smoothstep(0.08, 0.3, body)), core * 1.7, smoothstep(0.35, 0.62, body)), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -250,7 +250,7 @@ function flameMaterial(uniforms) {
 
 function mistMaterial(uniforms) {
   return new ShaderMaterial({
-    uniforms: { ...uniforms, veil: tone('#a9b1ad') },
+    uniforms: { ...uniforms, veil: tone('#eef0e6') },
     transparent: true,
     depthWrite: false,
     vertexShader: /* glsl */ `${CARD_VERTEX}

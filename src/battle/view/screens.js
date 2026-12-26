@@ -6,7 +6,7 @@ import { CLAN_STYLE } from './style.js';
 
 const mark = (clan) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="${CLAN_STYLE[clan].color}" d="${CLAN_STYLE[clan].mark}"/></svg>`;
 const bar = (value, color = '') => `<div class="bar"><i style="--v:${Math.max(0, Math.min(100, value)).toFixed(1)}${color ? `;--c:${color}` : ''}"></i></div>`;
-const signed = (value) => `<span class="${value >= 0 ? 'up' : 'downward'}">${value >= 0 ? '+' : '−'}${Math.abs(Math.round(value))}</span>`;
+const signed = (value) => (Math.round(value) === 0 ? '0' : `<span class="${value >= 0 ? 'up' : 'downward'}">${value >= 0 ? '+' : '−'}${Math.abs(Math.round(value))}</span>`);
 const PLACES = ['', 'First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth'];
 
 /**
@@ -29,7 +29,7 @@ export class Screens {
       const button = event.target.closest('[data-do]');
       if (button && !button.disabled) on(button.dataset.do, button.dataset.id);
     });
-    root.append(this.root);
+    root.prepend(this.root); // under the pause menu
   }
 
   set visible(value) {
@@ -125,13 +125,13 @@ export class Screens {
     const left = match.teamSize - plan.length;
     const played = match.played.filter((p) => !p.kept);
     const weather = match.weather ? cardById[match.weather.id] : null;
-    this.#set('left', 'side left', `<h2>Camp fires</h2><small>All other clans are computer-made</small>${this.#clans({ match, you })}
+    this.#set('left', 'side left card-size', `<h2>Camp fires</h2><small>All other clans are computer-made</small>${this.#clans({ match, you })}
       ${played.length ? `<div class="rule"></div>${played.map((p) => `<p class="row" style="margin-top:.35em"><b style="color:${CLAN_STYLE[p.clan].color}">${match.clans[p.clan].name}</b> played ${cardById[p.card].name}</p>`).join('')}` : ''}`);
     this.#set('head', 'head', `<h2>${match.final ? 'The final' : `Round ${match.round + 1} of ${match.rules.rounds}`}</h2>
       <p>${left ? `Place ${left === 1 ? 'one more dragon' : `${left} dragons`} by your camp` : 'Give each dragon an order, then press Ready'}</p>
       <div class="clock" data-clock ${seconds === null ? 'hidden' : ''}>${bar(100)}</div>`);
     const picked = plan.find((entry) => entry.id === chosen);
-    this.#set('right', 'side right', `
+    this.#set('right', 'side right card-size', `
       <div class="wind"><svg viewBox="0 0 40 40" data-wind><circle cx="20" cy="20" r="18.5" fill="#0b0d0dcc" stroke="#d8b25c88"/><path d="M20 6l7 12h-4.500v15h-5V18H13z" fill="#ece5d3"/></svg><span>${wind}${weather ? `<br><span class="quiet">${weather.name}: ${weather.text}</span>` : ''}</span></div>
       <div class="rule"></div>
       ${chosen ? this.#about(dragonById[chosen]) : '<h2>Your team</h2>'}
@@ -149,13 +149,13 @@ export class Screens {
 
   fight({ match, you, holder, horn, watching }) {
     const { fight } = match;
-    this.#set('left', 'side left', `<h2>Camp fires</h2>${this.#clans({ match, you, holder })}`);
+    this.#set('left', 'side left card-size', `<h2>Camp fires</h2>${this.#clans({ match, you, holder })}`);
     this.#set('right', '', '');
     this.#set('head', 'head', `<h2>${fight.final ? 'The Sleeper is waking' : holder === you ? 'You hold the ground' : holder >= 0 ? `${match.clans[holder].name} holds the ground` : 'Nobody holds the ground'}</h2>
       <div class="clock" data-clock>${bar(100)}</div>`);
     const mine = fight.dragons.filter((d) => d.clan.id === you);
     this.#set('foot', 'foot', watching ? '<button class="do" data-do="leave-match">Leave the match</button>' : `<div class="team">${mine.map((d) => `<div class="mate" data-mate="${d.index}">${this.#pic(d.kind.id, 'none', '', ORDERS[d.order].name)}<b>${d.kind.name}</b>${bar(100)}${bar(0)}</div>`).join('')}</div>
-      ${fight.rules.horn ? `<button class="do ${horn === 'aim' ? 'main' : ''}" data-do="horn" ${horn === 'used' ? 'disabled' : ''}><kbd>F</kbd>${horn === 'aim' ? 'Click where to rally' : horn === 'used' ? 'Horn blown' : 'Blow the horn'}</button>` : ''}`);
+      ${mine.every((d) => d.down) ? '<button class="do main" data-do="hurry">Skip to the end</button>' : fight.rules.horn ? `<button class="do ${horn === 'aim' ? 'main' : ''}" data-do="horn" ${horn === 'used' ? 'disabled' : ''}><kbd>F</kbd>${horn === 'aim' ? 'Click where to rally' : horn === 'used' ? 'Horn blown' : 'Blow the horn'}</button>` : ''}`);
     this.#set('centre', '', '');
   }
 
@@ -182,7 +182,7 @@ export class Screens {
     this.#set('head', '', '');
     this.#set('right', '', '');
     this.#set('foot', '', '');
-    this.#set('left', 'side left', `<h2>Camp fires</h2>${this.#clans({ match, you })}`);
+    this.#set('left', 'side left card-size', `<h2>Camp fires</h2>${this.#clans({ match, you })}`);
     this.#set('centre', 'panel', `<div style="width:39em">
       <h2>${story.headline}</h2>
       ${story.moment ? `<p style="margin-top:.6em">${story.moment.text}</p>` : ''}
@@ -204,7 +204,7 @@ export class Screens {
     this.#set('head', '', '');
     this.#set('right', '', '');
     this.#set('foot', '', '');
-    this.#set('left', 'side left', `<h2>Camp fires</h2>${this.#clans({ match, you })}`);
+    this.#set('left', 'side left card-size', `<h2>Camp fires</h2>${this.#clans({ match, you })}`);
     const before = ladder && rankOf(ladder.before);
     const after = ladder && rankOf(ladder.after);
     this.#set('centre', 'panel', `<div style="width:30em;text-align:center">

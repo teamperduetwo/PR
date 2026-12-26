@@ -85,7 +85,8 @@ export class View {
     u.glowStrength.value = bloomOn ? look.bloomStrength : 0;
     u.toneMappingExposure.value = look.exposure;
     u.saturation.value = look.saturation;
-    u.contrast.value = look.contrast;
+    u.curve.value = look.curve;
+    u.aspect.value = this.aspect;
     u.shadowTint.value.setRGB(...look.shadowTint);
     u.highlightTint.value.setRGB(...look.highlightTint);
     u.vignette.value = look.vignette;
@@ -101,7 +102,7 @@ function createFinalMaterial() {
     defines: { TONE_MAP: 'ACESFilmicToneMapping' },
     uniforms: {
       image: { value: null }, glow: { value: null }, glowStrength: { value: 0 },
-      toneMappingExposure: { value: 1 }, saturation: { value: 1 }, contrast: { value: 1 },
+      toneMappingExposure: { value: 1 }, saturation: { value: 1 }, curve: { value: 0 }, aspect: { value: 1 },
       shadowTint: { value: new Color() }, highlightTint: { value: new Color() },
       vignette: { value: 0 }, fade: { value: 0 }, fadeColor: { value: new Color(0x0e1518) }, seed: { value: 0 },
     },
@@ -111,7 +112,7 @@ function createFinalMaterial() {
     // The scene is drawn without tone mapping, so three's curves are included and applied here.
     fragmentShader: /* glsl */ `
       uniform sampler2D image, glow;
-      uniform float glowStrength, saturation, contrast, vignette, fade, seed;
+      uniform float glowStrength, saturation, curve, vignette, aspect, fade, seed;
       uniform vec3 shadowTint, highlightTint, fadeColor;
       varying vec2 vUv;
       #include <tonemapping_pars_fragment>
@@ -123,16 +124,18 @@ function createFinalMaterial() {
       float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main() {
         vec3 color = texture2D(image, vUv).rgb;
-        color = mix(color, texture2D(glow, vUv).rgb, glowStrength);
+        color += texture2D(glow, vUv).rgb * glowStrength;
         color = clamp(TONE_MAP(color), 0.0, 1.0);
 
-        color = sRGBTransferOETF(vec4(color, 1.0)).rgb;
-        float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
-        color *= mix(shadowTint, highlightTint, smoothstep(0.1, 0.8, luma));
+        // The grade works on linear colour, before the change to sRGB.
+        color = mix(color, color * color * (3.0 - 2.0 * color), curve);
+        float luma = dot(color, vec3(0.25, 0.65, 0.10));
         color = mix(vec3(luma), color, saturation);
-        color = (color - 0.5) * contrast + 0.5;
-        vec2 edge = vUv - 0.5;
-        color *= 1.0 - vignette * smoothstep(0.2, 0.75, dot(edge, edge) * 2.0);
+        color *= mix(vec3(1.0), shadowTint, 0.6 * (1.0 - smoothstep(0.0, 0.35, luma)));
+        color *= mix(vec3(1.0), highlightTint, 0.6 * smoothstep(0.35, 1.0, luma));
+        vec2 edge = (vUv - 0.5) * vec2(aspect, 1.0) * 0.72;
+        color *= 1.0 - vignette * smoothstep(0.25, 0.95, length(edge));
+        color = pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2)); // lifts the darkest tones a little more than sRGB does
         color = mix(color, fadeColor, fade);
         color += (hash(gl_FragCoord.xy + seed) - 0.5) / 255.0;
         gl_FragColor = vec4(color, 1.0);

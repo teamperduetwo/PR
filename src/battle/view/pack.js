@@ -20,15 +20,14 @@ class Figure {
     this.clan = clan;
     this.ground = ground;
     this.color = new Color(CLAN_STYLE[clan].color);
-    this.dress = beasts.dress(clan === pack.own ? this.color : this.color.clone().multiplyScalar(0.62));
+    this.dress = beasts.dress();
     this.object = new Group();
     this.lean = new Group();
     this.object.add(this.lean);
     const body = new Mesh(shape.body, this.dress.hide);
-    const outline = new Mesh(shape.body, this.dress.outline);
     body.castShadow = body.receiveShadow = true;
-    body.frustumCulled = outline.frustumCulled = false;
-    this.lean.add(outline, body);
+    body.frustumCulled = false;
+    this.lean.add(body);
     this.wings = [];
     if (shape.wing) {
       for (const side of [1, -1]) {
@@ -167,7 +166,6 @@ class Figure {
 
   dispose() {
     this.dress.hide.dispose();
-    this.dress.outline.dispose();
   }
 }
 
@@ -185,6 +183,7 @@ export class Pack {
     this.rings.renderOrder = 2;
     this.object.add(this.rings, this.bars);
     this.chosen = null;
+    this.quiet = false; // true hides rings and bars, for a dragon that is only being looked at
   }
 
   add(dragon, clan) {
@@ -219,7 +218,7 @@ export class Pack {
     const { spot, tint, state } = marks.geometry.attributes;
     let count = 0;
     for (const figure of this.figures) {
-      if (figure.gone > 0 || count >= LIMIT) continue;
+      if (this.quiet || figure.gone > 0 || count >= LIMIT) continue;
       spot.setXYZ(count, ...where(figure));
       tint.setXYZ(count, figure.color.r, figure.color.g, figure.color.b);
       const own = figure.clan === this.own ? 1 : 0;

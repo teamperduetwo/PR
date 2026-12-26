@@ -48,32 +48,35 @@ function grassMaterial(shared, uniforms) {
       hgt *= 1.0 - 0.45 * crush;
       float bend = length(lean); vec2 bd = lean / max(bend, 1e-3); bend = min(bend, 1.35);
       vec3 stalk = vec3(bd.x * sin(bend * t) , cos(bend * t * 0.9), bd.y * sin(bend * t)) * t * hgt;
-      float grown = 1.0 / pow(max(keep * uShare, 0.008), 0.62);
-      float wid = (0.0046 + 0.0050 * fract(rnd * 31.0)) * (1.0 + 0.62 * gold * mB.r) * grown * (0.65 + 0.35 * mB.r);
+      float grown = min(1.0 / pow(max(keep * uShare, 0.008), 0.62), mix(1.5, 30.0, smoothstep(6.0, 26.0, dist)));
+      float wid = (0.0092 + 0.0070 * fract(rnd * 31.0)) * (1.0 + 0.62 * gold * mB.r) * grown * (0.65 + 0.35 * mB.r);
       // Tall dry grass carries a feathery seed head.
       float seedy = step(0.30, fract(rnd * 5.7)) * smoothstep(0.35, 0.7, gold) * smoothstep(0.45, 0.8, mB.r);
-      float prof = mix(1.0 - t * t * 0.75, 0.32 + 1.55 * smoothstep(0.68, 0.72, t) * (1.0 - 0.45 * smoothstep(0.80, 1.0, t)), seedy);
+      float prof = mix(1.0 - t * t * 0.75, 0.30 + 0.72 * smoothstep(0.68, 0.72, t) * (1.0 - 0.5 * smoothstep(0.80, 1.0, t)), seedy);
       wPos = vec3(gp.x, L.r - 0.02, gp.y) + stalk; wPos.xz += side * position.x * wid * prof * step(0.004, hgt);
       vec3 bN = normalize(vec3(-bd.x * 0.6, 1.0, -bd.y * 0.6) + vec3(side.x, 0.0, side.y) * position.x * 0.45);
-      wNrm = normalize(mix(gN, bN, 0.5 - 0.35 * smoothstep(20.0, 90.0, dist)));
-      vTint = meadowTint(gp, gold) * (0.80 + 0.42 * fract(rnd * 11.0)) * mix(vec3(1.0), vec3(1.22, 1.13, 0.98), seedy * smoothstep(0.55, 0.8, t));
+      wNrm = normalize(mix(gN, bN, 0.28 - 0.18 * smoothstep(20.0, 90.0, dist)));
+      vTint = meadowTint(gp, gold) * (fract(rnd * 11.0) > 0.62 ? 1.16 : 0.94) * mix(vec3(1.0), vec3(1.22, 1.13, 0.98), seedy * smoothstep(0.55, 0.8, t));
       vG = vec4(t, g, mB.a, mB.r); vEar = vec2(position.x, seedy);`,
     pars: 'varying vec4 vG; varying vec3 vTint; varying vec2 vEar;',
     color: /* glsl */`
       float t = vG.x;
-      float root = mix(0.22, 1.0, smoothstep(0.0, 0.85, t));
+      float tall = smoothstep(0.35, 0.75, vG.w);
+      float root = mix(mix(0.80, 0.36, tall), 1.0, smoothstep(0.0, mix(0.6, 0.85, tall), t));
       root = mix(root, 0.86, smoothstep(45.0, 140.0, distance(cameraPosition, vWPos)));
       diffuseColor.rgb = vTint * root * (0.92 + 0.30 * t) * (1.0 + vG.y * t * 0.42 * vG.w);
       // Grains in two rows on the ears, only where they are large enough to see.
-      float grain = abs(fract(t * 34.0 + abs(vEar.x) * 0.8) - 0.5) * 2.0;
+      float grain = abs(fract(t * 26.0 + abs(vEar.x) * 0.7) - 0.5) * 2.0; grain = smoothstep(0.35, 0.55, grain);
       diffuseColor.rgb *= mix(1.0, mix(0.62, 1.16, grain) * (1.0 - 0.3 * smoothstep(0.35, 0.0, abs(vEar.x))), vEar.y * smoothstep(0.66, 0.72, t) * smoothstep(12.0, 4.0, distance(cameraPosition, vWPos)));
-      diffuseColor.rgb *= mix(vec3(0.52, 0.60, 0.62), vec3(1.0), vG.z);
-      gThrough = 0.95 * t * t; gThroughTint = vec3(1.12, 1.08, 0.62); gWrap = 0.5;`,
+      diffuseColor.rgb *= mix(vec3(0.42, 0.62, 0.70), vec3(1.0), vG.z);
+      // Far blades take the light of the slope they stand on, so a shaded hill stays one calm shape.
+      float close = smoothstep(70.0, 25.0, distance(cameraPosition, vWPos));
+      gThrough = 0.95 * t * t * mix(0.35 * tall, 1.0, close); gThroughTint = vec3(1.12, 0.96, 0.56); gWrap = 0.5 * close;`,
   });
 }
 
 const FULL = 7, POWER = 1.2;
-const PRESET = { low: { density: 50, outer: 80 }, medium: { density: 78, outer: 120 }, high: { density: 150, outer: 160 } };
+const PRESET = { low: { density: 28, outer: 80 }, medium: { density: 46, outer: 120 }, high: { density: 80, outer: 160 } };
 // Three rings of the same meadow, each with a simpler blade: where it starts, tile size, blade rows.
 const RINGS = [{ from: 0, tile: 8, rows: [0, 0.42, 0.70, 0.86] }, { from: 24, tile: 16, rows: [0, 0.68] }, { from: 58, tile: 30, rows: [0] }];
 

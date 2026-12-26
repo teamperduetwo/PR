@@ -1,17 +1,17 @@
 import {
   BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, InstancedMesh, LinearFilter, Matrix4, Mesh,
-  MeshToonMaterial, PlaneGeometry, Quaternion, Vector2, Vector3, Vector4,
+  PlaneGeometry, Quaternion, Vector2, Vector3, Vector4,
 } from 'three';
 import { CELL, GROUND } from '../rules/land.js';
-import { INK, NOISE, lightRamp } from './style.js';
+import { INK, NOISE, matte } from './style.js';
 
 const WATER_LEVEL = -0.4;
-const TUFTS = 6; // for each cell
+const TUFTS = 8; // for each cell
 const ink = (name) => ({ value: new Color(INK[name]) });
 
 /**
  * The land under a fight, drawn from the rules' cells. Cell values go into two small textures that
- * are blended and then cut hard in the shader, so square cells become clean, hand-cut shapes.
+ * are blended and then cut with a soft edge in the shader, so square cells become clean, rounded shapes.
  *
  * cellsA: fire, ice, water, wheat. cellsB: furrow, scorch, mist, trodden.
  */
@@ -32,7 +32,7 @@ export class Ground {
       halfSpan: { value: land.half }, span: { value: land.size * CELL },
       open: { value: land.radius }, time: env.time, wind: { value: new Vector2(1, 0) },
       zone: { value: new Vector4() }, holder: ink('bone'), holding: { value: 0 },
-      soil: ink('soil'), turf: ink('turf'), bareRock: ink('bare'), line: ink('line'), ash: ink('ash'), furrow: ink('furrow'),
+      soil: ink('soil'), turf: ink('turf'), turfDark: ink('turfDark'), bareRock: ink('bare'), ash: ink('ash'), furrow: ink('furrow'),
       water: ink('water'), ripple: ink('ripple'), ice: ink('ice'), iceDark: ink('iceDark'),
       frost: ink('frost'), frostDark: ink('frostDark'), gold: ink('gold'), hot: { value: new Color(INK.fire[1]) },
       wheat: ink('wheat'), wheatDark: ink('wheatDark'),
@@ -46,22 +46,26 @@ export class Ground {
     return Math.max(WATER_LEVEL, this.land.heightAt(x, z));
   }
 
+  /** The drawn land, which past the valley's edge climbs away in soft hills. */
+  surfaceAt(x, z) {
+    const out = Math.max(0, Math.hypot(x, z) - this.land.radius - 2);
+    const angle = Math.atan2(x, z);
+    const uneven = 0.75 + 0.35 * Math.sin(angle * 5 + 1) + 0.2 * Math.sin(angle * 11);
+    return this.heightAt(x, z) + Math.min(26, out ** 1.35 * 0.2) * uneven;
+  }
+
   #createGround() {
-    const span = this.land.radius * 2 + 60;
+    const span = this.land.radius * 2 + 130;
     const geometry = new PlaneGeometry(span, span, 200, 200).rotateX(-Math.PI / 2);
     const { position } = geometry.attributes;
     for (let i = 0; i < position.count; i += 1) {
       const x = position.getX(i);
       const z = position.getZ(i);
-      // Past the edge the valley climbs away in dark steps.
-      const out = Math.max(0, Math.hypot(x, z) - this.land.radius - 2);
-      const angle = Math.atan2(x, z);
-      const uneven = 0.75 + 0.35 * Math.sin(angle * 5 + 1) + 0.2 * Math.sin(angle * 11);
-      position.setY(i, this.heightAt(x, z) + out ** 1.25 * 0.42 * uneven);
+      position.setY(i, this.surfaceAt(x, z));
     }
     geometry.computeVertexNormals();
 
-    const material = new MeshToonMaterial({ gradientMap: lightRamp() });
+    const material = matte();
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, this.uniforms);
       shader.vertexShader = shader.vertexShader
@@ -94,7 +98,7 @@ export class Ground {
       const many = land.ground[cell] === GROUND.bare ? 1 : TUFTS;
       for (let i = 0; i < many; i += 1) spots.push([x + (chance() - 0.5) * CELL, z + (chance() - 0.5) * CELL, chance()]);
     }
-    const material = new MeshToonMaterial({ gradientMap: lightRamp(), side: DoubleSide });
+    const material = matte({ side: DoubleSide });
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, this.uniforms);
       shader.vertexShader = shader.vertexShader
@@ -104,10 +108,12 @@ export class Ground {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', /* glsl */ `#include <common>
           varying float vTall, vUp, vBurnt, vCold, vTone;
-          uniform vec3 wheat, wheatDark, turf, ash, frost, frostDark;`)
+          uniform vec3 wheat, wheatDark, turf, turfDark, ash, frost, frostDark;`)
+        // Both sides of a blade take the light of the ground they grow from.
+        .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
         .replace('#include <color_fragment>', /* glsl */ `
-          vec3 stalk = mix(wheatDark, wheat, step(0.42 + vTone * 0.2, vUp)) * (0.88 + 0.24 * step(0.5, vTone));
-          vec3 leaf = turf * (vUp > 0.4 ? 1.35 : 0.95);
+          vec3 stalk = mix(wheatDark, wheat, smoothstep(0.1, 0.75, vUp)) * (0.94 + 0.12 * vTone);
+          vec3 leaf = mix(turfDark, turf * 1.12, smoothstep(0.0, 0.8, vUp)) * (0.94 + 0.12 * vTone);
           vec3 tone = mix(leaf, stalk, step(0.5, vTall));
           tone = mix(tone, mix(frostDark, frost, step(0.4, vUp)), vCold);
           diffuseColor.rgb = mix(tone, ash, step(0.35, vBurnt));`);
@@ -177,23 +183,33 @@ export class Ground {
   }
 }
 
-/** Five bent blades with heavy heads, one metre tall. */
+/** Six bent blades, one metre tall. The ears of wheat fold into the blade's tip where a tuft is grass. */
 function createTuft() {
   const points = [];
+  const folded = [];
   const blade = (angle, lean, tall) => {
     const x = Math.cos(angle);
     const z = Math.sin(angle);
     const at = (up, side) => [
-      x * (lean * up * up + 0.12) - z * side, up * tall, z * (lean * up * up + 0.12) + x * side,
+      x * (lean * up * up + 0.14) - z * side, up * tall, z * (lean * up * up + 0.14) + x * side,
     ];
-    const stem = [at(0, -0.035), at(0, 0.035), at(0.62, 0.028), at(0.62, -0.028)];
-    const head = [at(0.6, 0), at(0.78, 0.085), at(1, 0), at(0.78, -0.085)];
-    for (const [p, q, r, s] of [stem, head]) points.push(...p, ...q, ...r, ...p, ...r, ...s);
+    const stem = [at(0, -0.045), at(0, 0.045), at(0.55, 0.034), at(0.55, -0.034)];
+    const tip = at(1, 0);
+    const ear = [at(0.58, 0), at(0.76, 0.075), tip, at(0.76, -0.075)];
+    const faces = [stem[0], stem[1], stem[2], stem[0], stem[2], stem[3], stem[3], stem[2], tip];
+    for (const p of faces) {
+      points.push(...p);
+      folded.push(...p);
+    }
+    for (const p of [ear[0], ear[1], ear[2], ear[0], ear[2], ear[3]]) {
+      points.push(...p);
+      folded.push(...tip);
+    }
   };
-  for (let i = 0; i < 5; i += 1) blade(i * 1.26 + 0.3, 0.18 + (i % 3) * 0.09, 0.84 + (i % 2) * 0.16);
+  for (let i = 0; i < 6; i += 1) blade(i * 1.05 + 0.3, 0.2 + (i % 3) * 0.1, 0.8 + (i % 2) * 0.2);
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(points), 3));
-  geometry.computeVertexNormals();
+  geometry.setAttribute('folded', new BufferAttribute(new Float32Array(folded), 3));
   return geometry;
 }
 
@@ -202,9 +218,9 @@ const GROUND_FUNCTIONS = /* glsl */ `#include <common>
   uniform sampler2D cellsA, cellsB;
   uniform float halfSpan, span, open, time, holding;
   uniform vec4 zone;
-  uniform vec3 holder, soil, turf, bareRock, line, ash, furrow, water, ripple, ice, iceDark, frost, frostDark, gold, hot, wheatDark;
+  uniform vec3 holder, soil, turf, turfDark, bareRock, ash, furrow, water, ripple, ice, iceDark, frost, frostDark, gold, hot, wheatDark;
   ${NOISE}
-  float cut(float edge, float v) { float w = fwidth(v) + 1e-4; return smoothstep(edge - w, edge + w, v); }
+  float cut(float edge, float v) { float w = fwidth(v) + 0.035; return smoothstep(edge - w, edge + w, v); }
   float stroke(float d, float width) { float w = fwidth(d) + 1e-4; return 1.0 - smoothstep(width, width + w * 1.5, abs(d)); }
   // How far a point is from the edge of its shard, for cracks in ice.
   float shards(vec2 p) {
@@ -222,27 +238,26 @@ const GROUND_COLOR = /* glsl */ `
   vec2 p = vSpot.xz;
   float away = length(p);
   float n1 = noise21(p * 0.35), n2 = noise21(p * 1.4), n3 = noise21(p * 4.0);
-  vec2 warp = vec2(noise21(p * 0.9 + 3.0), noise21(p * 0.9 + 9.0)) - 0.5;
+  vec2 warp = vec2(noise21(p * 0.55 + 3.0), noise21(p * 0.55 + 9.0)) - 0.5;
   vec2 at = (p + warp * 1.1 + halfSpan) / span;
   float inside = step(away, halfSpan - 2.0);
   vec4 A = texture2D(cellsA, at) * inside, B = texture2D(cellsB, at) * inside;
 
-  vec3 land = mix(soil, turf, cut(0.5, n1 * 0.7 + n2 * 0.3));
-  land *= 1.0 - 0.10 * cut(0.62, n3 * 0.5 + n2 * 0.5);
-  land = mix(land, bareRock, cut(0.0, 7.6 + (n2 - 0.5) * 2.0 - away));
-  land = mix(land, wheatDark * 0.72, cut(0.45, A.a));
-  float contour = stroke(abs(fract(vSpot.y * 2.2 + 0.5) - 0.5), 0.035);
-  land = mix(land, line, contour * 0.55);
+  vec3 land = mix(turfDark, turf, smoothstep(0.3, 0.7, n1 * 0.7 + n2 * 0.3));
+  land = mix(land, soil, smoothstep(0.62, 0.72, noise21(p * 0.22 + 20.0) * 0.75 + n2 * 0.25) * 0.8);
+  land = mix(land, bareRock, smoothstep(-0.8, 0.6, 7.6 + (n2 - 0.5) * 2.0 - away));
+  land = mix(land, wheatDark, cut(0.45, A.a));
 
-  land = mix(land, ash, cut(0.42, B.g + (n3 - 0.5) * 0.3) * 0.9);
-  land = mix(land, furrow * (0.75 + 0.5 * step(0.5, fract(n2 * 6.0))), cut(0.42, B.r));
+  land = mix(land, ash, cut(0.42, B.g + (n3 - 0.5) * 0.3) * (0.62 + 0.25 * n2));
+  land = mix(land, furrow * (0.88 + 0.3 * n3), cut(0.42, B.r));
   land *= 1.0 - 0.4 * cut(0.3, A.b + (n3 - 0.5) * 0.15);
 
   vec3 pool = water * (0.85 + 0.3 * cut(0.5, noise21(p * 0.5 + time * 0.05)));
-  float wave = abs(fract(away * 1.5 + n1 * 5.0 - time * 0.35) - 0.5);
-  pool = mix(pool, ripple, stroke(wave, 0.02) * cut(0.45, noise21(p * 0.8 + 5.0 - time * 0.08)));
+  float wave = abs(fract(away * 0.8 + n1 * 3.0 - time * 0.25) - 0.5);
+  pool = mix(pool, ripple, 0.55 * (1.0 - smoothstep(0.02, 0.07, wave)) * smoothstep(0.55, 0.75, noise21(p * 0.7 + 5.0 - time * 0.1)));
+  pool = mix(water * 1.35, pool, smoothstep(0.68, 0.9, A.b));
   land = mix(land, pool, cut(0.68, A.b));
-  land = mix(land, ripple * 0.8, stroke(A.b - 0.68, 0.035) * inside);
+  land = mix(land, ripple, 0.6 * stroke(A.b - 0.7, 0.025) * inside);
 
   float crack = shards(p * 0.62);
   vec3 sheet = mix(ice, iceDark, cut(0.5, n1 * 0.5 + n2 * 0.5));
@@ -253,8 +268,6 @@ const GROUND_COLOR = /* glsl */ `
   float rim = away + (n1 - 0.5) * 2.4 + (n3 - 0.5) * 0.7 - open;
   vec3 rime = mix(frostDark, frost, cut(0.47, n2 * 0.5 + n1 * 0.5));
   rime = mix(vec3(0.95), rime, cut(0.04, crack));
-  rime = mix(rime, line, contour * 0.35);
-  rime *= 1.0 - 0.45 * smoothstep(8.0, 34.0, rim);
   land = mix(land, rime, cut(0.0, rim));
   land = mix(land, vec3(0.97), stroke(rim - 0.1, 0.12));
 
@@ -268,6 +281,7 @@ const PLANT_FUNCTIONS = /* glsl */ `#include <common>
   uniform sampler2D cellsA, cellsB;
   uniform float halfSpan, span, time, open;
   uniform vec2 wind;
+  attribute vec3 folded;
   varying float vTall, vUp, vBurnt, vCold, vTone;
   ${NOISE}`;
 
@@ -281,11 +295,11 @@ const PLANT_SHAPE = /* glsl */ `
   vCold = step(open, length(root.xz) + (vTone - 0.5) * 2.0);
   vUp = position.y;
   float covered = max(max(step(0.6, A.b), step(0.4, B.r)), step(0.5, A.g) * 0.55);
-  float grass = 0.34 * step(0.62, vTone + noise21(root.xz * 0.3) * 0.5) * (1.0 - B.g);
+  float grass = 0.36 * smoothstep(0.3, 0.7, vTone * 0.5 + noise21(root.xz * 0.3) * 0.7) * (1.0 - B.g);
   float tall = mix(grass, 1.0, vTall) * (1.0 - covered) * (1.0 - 0.72 * B.a);
   tall = max(tall, 0.22 * B.g * step(0.45, vTone) * (1.0 - covered));
-  float wide = mix(0.8, 1.0, vTall);
-  vec3 transformed = position * vec3(wide, tall, wide);
+  float wide = mix(0.75, 1.0, vTall);
+  vec3 transformed = mix(folded, position, vTall) * vec3(wide, tall, wide);
   float gust = 0.55 + 0.45 * sin(dot(root.xz, wind) * 0.55 - time * 2.6) + 0.25 * sin(time * 5.0 + vTone * 6.3);
   float lean = position.y * position.y * tall * 0.42 * gust * (1.0 - vCold * 0.9) + B.a * position.y * 0.3;
   // The instance is only turned about the vertical, so undo that turn for the wind.

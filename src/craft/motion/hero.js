@@ -1,7 +1,7 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { clamp, drift, ease, mix, smooth, Spring, TAU, wrap } from './ease.js';
 import { Feet } from './feet.js';
-import { Rig, X, Y, Z } from './rig.js';
+import { frame, Rig, X, Y, Z } from './rig.js';
 import { Strands } from './strands.js';
 
 const WALK = 1.4;
@@ -18,13 +18,18 @@ const GAITS = {
   },
   run: {
     rate: 1.55, duty: 0.3, lift: 0.17, heel: -0.12, toe: 1.05, curl: 0.95,
-    crouch: 0.055, bob: -0.045, sway: 0.012, twist: 0.2, tip: 0.05, lean: 0.24,
-    counter: 0.42, arm: 0.82, armBias: 0.12, elbow: 1.42, elbowSwing: 0.32, spread: 0.3, nod: 0.05,
+    crouch: 0.055, bob: -0.05, sway: 0.012, twist: 0.24, tip: 0.05, lean: 0.33,
+    counter: 0.46, arm: 0.86, armBias: 0.12, elbow: 1.42, elbowSwing: 0.32, spread: 0.3, nod: 0.05,
   },
 };
 
 /** Where the feet rest while standing, away from straight under the hips: nobody stands like a toy. */
-const STAND = [{ x: 0.035, z: 0.055, turn: 0.2 }, { x: -0.03, z: -0.045, turn: -0.34 }];
+const STAND = [{ x: 0.055, z: 0.06, turn: 0.3 }, { x: -0.04, z: -0.055, turn: -0.42 }];
+
+/** The slow cycle of standing about, in seconds: weight on the right, then on the left, and back. */
+const IDLE_CYCLE = 20;
+/** Swings linger at their ends and hurry through the middle, so that each pose can be read. */
+const linger = (v) => Math.tanh(1.5 * v) / Math.tanh(1.5);
 
 const SIDES = ['L', 'R'];
 const _q = new Quaternion();
@@ -36,6 +41,9 @@ const _target = new Vector3();
 const _pivot = new Vector3();
 const _pole = new Vector3();
 const _hinge = new Vector3();
+const _hand = new Vector3();
+const _elbow = new Vector3();
+const _from = new Quaternion();
 
 const stillAir = (x, z, out) => out.set(0, 0, 0);
 
@@ -57,7 +65,7 @@ export class HeroMotion {
       foot: find(`foot${letter}`), toe: find(`toe${letter}`),
       eye: find(`eye${letter}`), lid: find(`lid${letter}`), brow: find(`brow${letter}`),
       swing: new Spring(4.5, 0.75), bend: new Spring(4, 0.7, 0.3), wrist: new Spring(3, 0.45),
-      ankle: new Vector3(), sole: new Quaternion(), pitch: 0, yaw: 0, elbowRest: new Vector3(),
+      ankle: new Vector3(), sole: new Quaternion(), pitch: 0, yaw: 0, elbowRest: new Vector3(), palmRest: new Quaternion(),
     }));
     const { rest } = this.rig;
     const homes = this.sides.map((side) => {
@@ -67,6 +75,8 @@ export class HeroMotion {
       side.heel = new Vector3(0, -home.y, -0.04);
       side.home = home.clone();
       side.elbowRest.crossVectors(BACK, _v.copy(rest[side.hand]).sub(rest[side.uarm])).normalize();
+      // Along the hand, and out of its palm.
+      frame(_v.copy(rest[side.hand]).sub(rest[side.farm]), side.elbowRest, side.palmRest).invert();
       return home.setY(0);
     });
     this.legLength = rest[this.sides[0].thigh].y - rest[this.sides[0].foot].y;
@@ -95,6 +105,10 @@ export class HeroMotion {
     this.blink = 0;
     this.glance = { x: 0, y: 0, next: 0 };
     this.cheer = 0;
+    this.idleTime = 0;
+    this.onHip = new Spring(1.1, 0.95);
+    this.shading = new Spring(1.0, 0.95);
+    this.leadLeg = 0;
     this.windAt = windAt;
     this.strands = this.#dress(find);
     this.lookAt = null; // a Vector3 in the world, or null to look ahead
@@ -111,8 +125,8 @@ export class HeroMotion {
     ]);
     return [
       new Strands(this.rig, ['A', 'B', 'C', 'D', 'E'].map((column) => chain(`cape${column}`, 4)), {
-        sheet: true, stiffness: (k) => 46 - 34 * k, air: (k) => 0.7 + 1.0 * k, flutter: (k) => 0.5 * k,
-        bend: (k) => 0.55 + 0.75 * k, damping: 2, bodies: [...torso, ...limbs],
+        sheet: true, stiffness: (k) => 46 - 34 * k, air: (k) => 0.7 + 1.0 * k, flutter: (k) => 0.7 * k, wave: [3, 0.6], spread: 0.2,
+        bend: (k) => 0.55 + 0.75 * k, damping: 2.4, bodies: [...torso, ...limbs],
       }),
       new Strands(this.rig, [chain('braid', 3)], {
         stiffness: 150, air: 0.22, flutter: 0.06, bend: 0.45, damping: 4, bodies: torso, seed: 1,
@@ -146,10 +160,10 @@ export class HeroMotion {
     this.feet.update(dt, object.position, object.rotation.y, this.gait);
 
     if (dt > 0) {
-      const push = clamp((this.speed - this.lastSpeed) / dt, -9, 14);
+      const push = clamp((this.speed - this.lastSpeed) / dt, -14, 14);
       this.lastSpeed = this.speed;
-      this.lean.update(push * 0.018, dt);
-      this.bank.update(clamp(motion.turning * Math.min(this.speed, RUN) * 0.016, -0.3, 0.3), dt);
+      this.lean.update(push * (push < 0 ? 0.034 : 0.02), dt); // leaning back to brake
+      this.bank.update(clamp(motion.turning * Math.min(this.speed, RUN) * 0.026, -0.42, 0.42), dt);
     }
 
     rig.reset();
@@ -180,6 +194,8 @@ export class HeroMotion {
     if (dt > 0) this.rise = (y - this.lastY) / dt;
     this.lastY = y;
     if (!grounded) {
+      // The leg that was swinging forward leads the jump.
+      if (this.airTime === 0) this.leadLeg = this.feet.feet[1].swing >= 0 ? 1 : 0;
       this.airTime += dt;
       this.fallSpeed = this.rise;
     } else if (this.airTime > 0) {
@@ -190,6 +206,11 @@ export class HeroMotion {
       this.airTime = 0;
     }
     this.air += ((grounded ? 0 : 1) - this.air) * ease(grounded ? 22 : 13, dt);
+    // Three poses make a jump: stretched on the way up, gathered at the top, reaching for the ground.
+    const climb = clamp(this.rise / 5, -1, 1);
+    this.rising = smooth(0.1, 0.8, climb);
+    this.falling = smooth(0.1, 0.9, -climb);
+    this.gathered = 1 - this.rising - this.falling;
   }
 
   #body(dt) {
@@ -202,7 +223,13 @@ export class HeroMotion {
     const breath = Math.sin(time * 1.9);
 
     // Weight settles over one leg while standing, then slowly moves to the other.
-    const shiftWeight = Math.tanh(2.2 * Math.sin(time * 0.31 + 0.6)) * still * ground;
+    if (still < 0.02) this.idleTime = 0;
+    else this.idleTime += dt;
+    const idle = wrap(this.idleTime / IDLE_CYCLE);
+    const shiftWeight = -Math.tanh(2.2 * Math.sin(idle * TAU)) * still * ground;
+    const free = still * ground * (this.cheer > 0 ? 0 : 1);
+    this.onHip.update(smooth(0.05, 0.1, idle) * smooth(0.47, 0.42, idle) * free, dt);
+    this.shading.update(smooth(0.6, 0.63, idle) * smooth(0.84, 0.8, idle) * free, dt);
     this.shiftWeight = shiftWeight;
 
     let lowest = 0;
@@ -213,17 +240,24 @@ export class HeroMotion {
     const bob = gait.bob * Math.cos(2 * (beat - middle)) * active;
     const height =
       bob - gait.crouch * mix(0.55, 1, effort) * ground - 0.006 * Math.abs(shiftWeight) - 0.002 * breath * still +
-      this.height.update(0, dt) + this.drop.value;
-    const sway = gait.sway * Math.cos(beat - middle) * active + shiftWeight * 0.034;
+      this.height.update(0, dt) + this.drop.value - Math.max(0, -this.lean.value) * 0.2 * ground;
+    const sway = gait.sway * Math.cos(beat - middle) * active + shiftWeight * 0.045;
     rig.shift(this.hips, sway, Math.max(height, -this.legLength * 0.42), 0);
 
-    const twist = -gait.twist * Math.cos(beat) * active + shiftWeight * 0.05;
-    const tip = gait.tip * Math.cos(beat - middle) * active + shiftWeight * 0.075;
-    const lean = gait.lean * active + this.lean.value;
+    // Standing in a gust, she leans against it.
+    this.windAt(this.object.position.x, this.object.position.z, _v);
+    const angle = this.object.rotation.y;
+    const against = 0.013 * still * ground;
+    const leanX = (_v.x * Math.cos(angle) - _v.y * Math.sin(angle)) * against;
+    const leanZ = -(_v.x * Math.sin(angle) + _v.y * Math.cos(angle)) * against;
+
+    const twist = -gait.twist * Math.cos(beat) * active + shiftWeight * 0.09;
+    const tip = gait.tip * Math.cos(beat - middle) * active + shiftWeight * 0.1;
+    const lean = gait.lean * active + this.lean.value + leanZ;
     const squash = clamp(-this.height.value * 2.2, -0.15, 0.6);
 
-    rig.turn(this.hips, Z, tip - this.bank.value * 0.5);
-    rig.turn(this.hips, X, lean * 0.45 + squash * 0.3 + air * 0.1);
+    rig.turn(this.hips, Z, tip + leanX - this.bank.value * 0.5);
+    rig.turn(this.hips, X, lean * 0.45 + squash * 0.3 + air * (0.22 * this.gathered - 0.06 * this.rising));
     rig.turn(this.hips, Y, twist);
 
     // The ribs answer the hips: they turn and tip the other way.
@@ -243,8 +277,9 @@ export class HeroMotion {
     const pitch = lean + squash * 0.85 - cheer * 0.12;
     this.#attention(dt);
     const nod = gait.nod * Math.cos(2 * (beat - middle) - 0.9) * active;
-    const yaw = this.headTurn.value - counter * 0.92;
-    const tilt = this.headTilt.value - pitch * 0.82 + nod;
+    const shade = clamp(this.shading.value, 0, 1);
+    const yaw = this.headTurn.value * (1 - shade * 0.5) - counter * 0.92 - shade * 0.22;
+    const tilt = this.headTilt.value * (1 - shade) - shade * 0.06 - pitch * 0.82 + nod;
     const roll = tip * 0.35 + this.bank.value * 0.45 + drift(time * 0.5, 3) * 0.03 * still - shiftWeight * 0.03;
     for (const [bone, share] of [[this.neck, 0.4], [this.head, 0.6]]) {
       rig.turn(bone, Z, roll * share);
@@ -287,7 +322,7 @@ export class HeroMotion {
         const s = foot.stance;
         pitch = (gait.heel * (1 - smooth(0, 0.22, s)) + gait.toe * smooth(0.5, 1, s) ** 1.3) * active * this.go;
       }
-      side.pitch = mix(pitch, 0.55, air);
+      side.pitch = mix(pitch, 0.9 * this.rising + 0.55 * this.gathered + 0.12 * this.falling, air);
 
       _target.copy(foot.position);
       _target.applyMatrix4(this.toModel);
@@ -302,12 +337,14 @@ export class HeroMotion {
       if (foot.swing >= 0) _target.z -= curl * gait.curl * 0.05;
 
       if (air > 0.001) {
-        // In the air one knee comes up and the other leg trails.
-        const lead = i === 0 ? 1 : -1;
-        const up = clamp(this.rise * 0.1, -0.5, 0.6);
+        const { rising, gathered, falling } = this;
+        const running = smooth(0.5, 3, this.speed);
+        const leads = i === this.leadLeg;
+        const up = leads ? 0.34 * rising + 0.4 * gathered + 0.06 * falling : 0.04 * rising + 0.32 * gathered + 0.12 * falling;
+        const along = leads ? 0.42 * rising + 0.4 * gathered + 0.34 * falling : -0.62 * rising - 0.42 * gathered - 0.12 * falling;
         _v.copy(side.home);
-        _v.y += this.legLength * (0.2 + 0.13 * lead + up * 0.12);
-        _v.z += this.legLength * (0.05 + 0.3 * lead * (0.6 + up * 0.5));
+        _v.y += this.legLength * up;
+        _v.z += this.legLength * mix(leads ? 0.12 : -0.08, along, running);
         _target.lerp(_v, air);
       }
 
@@ -342,18 +379,20 @@ export class HeroMotion {
     for (const side of this.sides) {
       const { sign } = side;
       // Each arm goes forward with the other side's leg, a little later than the leg.
-      const forward = -sign * Math.cos(beat - 0.18);
+      const forward = linger(-sign * Math.cos(beat - 0.18));
+      const reaching = (sign > 0) === (this.leadLeg === 1) ? 1 : -1; // in a jump, against the leading leg
+      const jump = air * smooth(0.5, 3, this.speed) * reaching * (0.95 * this.rising + 0.5 * this.gathered) - air * 0.15 * this.falling;
       const wander = drift(time * 0.8, side.sign + 5) * 0.035 * (1 - this.go);
       const swing = side.swing.update(
         forward * gait.arm * active + gait.armBias * active - 0.05 + wander + this.squash * 0.7 -
-          this.lean.value * 0.6 + air * 0.15 + cheer * 1.9, dt);
+          this.lean.value * 0.9 + jump + cheer * 1.9, dt);
       const bend = side.bend.update(
-        mix(0.3, gait.elbow, effort) + (forward * 0.5 + 0.5) * gait.elbowSwing * active * 1.4 + air * 0.5 +
+        mix(0.3, gait.elbow, effort) * (1 - 0.65 * air * this.falling) + (forward * 0.5 + 0.5) * gait.elbowSwing * active * 1.4 + air * (0.35 + 0.4 * this.gathered) +
           this.squash * 0.5 + cheer * 0.7, dt);
       const spread =
-        gait.spread * mix(0.85, 1, effort) + 0.012 * this.breath + air * 0.75 + this.squash * 0.3 + cheer * 0.35;
+        gait.spread * mix(0.85, 1, effort) + 0.012 * this.breath + air * (0.35 + 0.35 * this.gathered + 1.0 * this.falling) + this.squash * 0.3 + cheer * 0.35;
 
-      rig.turn(side.shoulder, Z, sign * (0.03 * this.breath * (1 - effort) + air * 0.12 + cheer * 0.2));
+      rig.turn(side.shoulder, Z, sign * (0.03 * this.breath * (1 - effort) + air * 0.12 + cheer * 0.2 + (sign < 0 ? this.shading.value * 0.3 : 0)));
       rig.turn(side.shoulder, Y, -sign * swing * 0.12);
       rig.setWorld(side.shoulder, _q.copy(rig.world[this.chest]).multiply(rig.turned[side.shoulder]));
 
@@ -372,13 +411,47 @@ export class HeroMotion {
       _hinge.multiplyScalar(-1).applyQuaternion(chest);
       rig.aim(side.uarm, side.farm, _v.applyQuaternion(chest), side.elbowRest, _hinge);
       rig.aim(side.farm, side.hand, _w.applyQuaternion(chest), side.elbowRest, _hinge);
+      // Turn the forearm so that the palm faces the body, thumb up, instead of the sky.
+      const roll = sign * mix(0.2, 0.85, clamp(bend / 1.5, 0, 1));
+      _r.setFromAxisAngle(_w, roll * 0.45);
+      rig.setWorld(side.farm, _r.multiply(rig.world[side.farm]));
 
       const lag = side.wrist.update(-side.swing.velocity * 0.05, dt);
       if (side.hand >= 0) {
         _r.setFromAxisAngle(X, clamp(lag, -0.5, 0.5));
-        rig.setWorld(side.hand, _q.copy(rig.world[side.farm]).multiply(_r));
+        _q.setFromAxisAngle(_w, roll * 0.55).multiply(rig.world[side.farm]);
+        rig.setWorld(side.hand, _q.multiply(_r));
       }
     }
+    // Her right hand is the free one: the cape and the shoulder guard are on the left.
+    const right = this.sides[1];
+    if (right.hand < 0) return;
+    const { sign } = right;
+    this.#hold(right, this.hips, _hand.set(sign * 0.15, 0.1, 0.035), this.onHip.value,
+      _v.set(-sign * 0.35, -0.45, 0.8), _w.set(-sign, 0, -0.35), _pole.set(sign, 0.1, -0.55));
+    this.#hold(right, this.head, _hand.set(sign * 0.135, 0.165, 0.15), this.shading.value,
+      _v.set(-sign * 0.95, 0.22, 0.12), _w.set(0, 1, -0.25), _pole.set(sign, -0.85, -0.05));
+  }
+
+  /**
+   * Brings a hand to a place on the body, by `amount`. `place` is measured from the bone `on`,
+   * `along` is where the fingers point and `palm` where the palm faces, all turning with that bone.
+   */
+  #hold(side, on, place, amount, along, palm, pole) {
+    const { rig } = this;
+    if (amount < 0.002) return;
+    amount = Math.min(amount, 1);
+    const turn = rig.world[on];
+    _target.copy(place).applyQuaternion(turn).add(rig.at[on]);
+    const lifted = Math.sin(Math.PI * amount) * 0.05;
+    _target.lerpVectors(rig.at[side.hand], _target, amount);
+    _target.z += lifted; // around the body, not through it
+    const before = _from.copy(rig.world[side.hand]);
+    const elbow = _elbow.copy(rig.at[side.farm]).sub(rig.at[side.uarm]).normalize();
+    elbow.lerp(pole.applyQuaternion(turn).normalize(), amount);
+    rig.reach(side.uarm, side.farm, side.hand, _target, BACK, elbow);
+    frame(along.applyQuaternion(turn), palm.applyQuaternion(turn), _r).multiply(side.palmRest);
+    rig.setWorld(side.hand, before.slerp(_r, amount));
   }
 
   #face(dt) {
@@ -390,7 +463,7 @@ export class HeroMotion {
       this.nextBlink = wrap(Math.sin(time * 91.7) * 43.1) < 0.18 ? 0.28 : 1.8 + 3.4 * wrap(Math.sin(time * 57.3) * 917.3);
     }
     this.blink = Math.max(0, this.blink - dt / 0.17);
-    const shut = Math.max(Math.sin(Math.PI * Math.sqrt(this.blink)), smooth(0.3, 1, this.cheering) * 0.55);
+    const shut = Math.max(Math.sin(Math.PI * Math.sqrt(this.blink)), smooth(0.3, 1, this.cheering) * 0.55, this.shading.value * 0.3);
 
     glance.next -= dt;
     if (glance.next < 0) {

@@ -4,8 +4,10 @@ import { Companion } from '../play/companion.js';
 import { FollowCamera } from '../craft/camera/followCamera.js';
 import { Player } from '../play/player.js';
 
-const GREET_DISTANCE = 3.4;
-const PROMPT_HEIGHT = 1.9;
+const GREET_DISTANCE = 6;
+// The dragon's head, from its middle, in metres.
+const HEAD_FORWARD = 2.5;
+const HEAD_HEIGHT = 2.9;
 const GOALS = {
   meet: 'Find the dragon waiting in the village',
   greet: 'Say hello to the dragon',
@@ -58,7 +60,7 @@ export class VillageStage {
     this.scene.add(dragon.object);
     this.companion = new Companion(dragon, world, world.anchors.meet);
     // Where grass should make room, with the radius in metres.
-    this.walkers = [{ x: 0, z: 0, radius: 1.3 }, { x: 0, z: 0, radius: 2 }];
+    this.walkers = [{ x: 0, z: 0, radius: 1.3 }, { x: 0, z: 0, radius: 2.6 }];
     this.follow = new FollowCamera(world);
     this.camera = this.follow.camera;
     this.follow.snap(this.player.position, world.spawn.heading);
@@ -69,12 +71,14 @@ export class VillageStage {
   }
 
   enter() {
+    this.active = true;
     this.input.enabled = true;
     this.ui.showControls(!this.companion.friend);
     this.#refreshGoal();
   }
 
   leave() {
+    this.active = false;
     this.input.enabled = false;
     this.ui.setPrompt(null);
     this.ui.showControls(false);
@@ -82,7 +86,7 @@ export class VillageStage {
 
   update(dt, t) {
     this.player.update(dt, t, this.follow.heading);
-    this.companion.update(dt, t, this.player.position);
+    this.companion.update(dt, t, this.player.walker);
     this.follow.update(dt, this.input, this.player.walker);
     [this.player, this.companion].forEach(({ walker }, i) => {
       this.walkers[i].x = walker.position.x;
@@ -105,9 +109,11 @@ export class VillageStage {
       this.ui.setPrompt(null);
       return;
     }
-    // Shown above the dragon's head.
-    const point = this.promptPoint.copy(this.companion.walker.position);
-    point.y += PROMPT_HEIGHT;
+    const { position, heading } = this.companion.walker;
+    const point = this.promptPoint.copy(position);
+    point.x += Math.sin(heading) * HEAD_FORWARD;
+    point.y += HEAD_HEIGHT;
+    point.z += Math.cos(heading) * HEAD_FORWARD;
     this.camera.updateMatrixWorld();
     point.project(this.camera);
     this.ui.setPrompt({
@@ -120,12 +126,12 @@ export class VillageStage {
   }
 
   #interact() {
-    if (!this.input.enabled || !this.#canGreet()) return;
+    if (!this.active || !this.input.enabled || !this.#canGreet()) return;
     this.companion.greet();
     this.ui.showControls(false); // whoever gets here knows how to move, and the notice needs the room
-    this.save.dragons.push({ species: 'marigale' });
+    this.save.dragons.push({ species: 'harrowhorn' });
     this.onSave();
-    this.ui.toast({ icon: 'bond', kind: 'good', title: 'A new friend', text: 'The Marigale will follow you now.' });
+    this.ui.toast({ icon: 'bond', kind: 'good', title: 'A new friend', text: 'The Harrowhorn will follow you now.' });
     this.#refreshGoal();
   }
 }

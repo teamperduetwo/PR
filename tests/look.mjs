@@ -11,7 +11,7 @@ await withGame({ query: 'skip', port: 4198, width: 1280, height: 720 }, async ({
   await page.evaluate(() => {
     const { player, companion, follow } = window.game.village;
     const { x, z } = companion.walker.position;
-    player.walker.place({ x: x + 1.6, z: z + 2 }, Math.PI);
+    player.walker.place({ x: x + 4.2, z: z + 1.4 }, Math.PI);
     follow.snap(player.position, Math.PI * 0.85);
   });
   await step(0.4, 3);

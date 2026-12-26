@@ -10,7 +10,7 @@ const base = {
   bloomStrength: 0.12,
   bloomThreshold: 1.1,
   saturation: 1.04,
-  contrast: 1.02,
+  curve: 0, // 0 leaves the contrast alone, 1 is a full S-curve
   shadowTint: [1, 1, 1],
   highlightTint: [1, 1, 1],
   vignette: 0.12,
@@ -19,7 +19,6 @@ const base = {
 export const profiles = {
   cinematic: { ...base },
   loading: { ...base },
-  village: { ...base, shadowTint: [0.97, 0.99, 1.05], highlightTint: [1.02, 1.0, 0.96] },
-  // Flat graphic shapes need clean color, a little glow on fire and a frame of shade.
-  battle: { ...base, exposure: 0.92, bloomStrength: 0.1, saturation: 1.0, contrast: 1.06, shadowTint: [0.95, 0.99, 1.04], highlightTint: [1.03, 1.0, 0.95], vignette: 0.3 },
+  village: { ...base, shadowTint: [0.95, 0.99, 1.08] },
+  battle: { ...base, shadowTint: [0.95, 0.99, 1.08] },
 };

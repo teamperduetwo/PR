@@ -79,9 +79,9 @@ float gustAt(vec2 p){ return gustAt(p, uTravel); }
 vec3 meadowTint(vec2 p, float gold){
   float n1 = textureLod(uNoise, p * 0.0031, 0.0).r;
   float n2 = textureLod(uNoise, p * 0.017 + 0.4, 0.0).g;
-  float g = smoothstep(0.22, 0.78, gold + (n1 - 0.5) * 0.35 + (n2 - 0.5) * 0.35);
-  vec3 lush = mix(vec3(0.070, 0.168, 0.020), vec3(0.160, 0.262, 0.030), n2 * 0.65 + n1 * 0.35);
-  vec3 dry = mix(vec3(0.36, 0.225, 0.046), vec3(0.52, 0.355, 0.092), n2);
+  float g = smoothstep(0.40, 0.56, gold + (n1 - 0.5) * 0.30 + (n2 - 0.5) * 0.25);
+  vec3 lush = mix(vec3(0.044, 0.122, 0.052), vec3(0.092, 0.180, 0.054), smoothstep(0.44, 0.54, n2 * 0.6 + n1 * 0.4));
+  vec3 dry = mix(vec3(0.40, 0.205, 0.040), vec3(0.54, 0.295, 0.058), smoothstep(0.42, 0.56, n2));
   return mix(lush, dry, g);
 }
 `;
@@ -89,10 +89,12 @@ vec3 meadowTint(vec2 p, float gold){
 // Soft wrapped sunlight, plus light passing through leaves. directLight.color already holds shadows and cloud shade.
 const FOLIAGE_LIGHT = /* glsl */`
 #include <lights_lambert_pars_fragment>
-float gThrough = 0.0; float gWrap = 0.35; vec3 gThroughTint = vec3(1.0);
+float gThrough = 0.0; float gWrap = 0.35; float gSteps = 0.0; vec3 gThroughTint = vec3(1.0);
 void RE_Direct_Foliage(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight){
   float nl = dot(geometryNormal, directLight.direction);
-  float front = saturate((nl + gWrap) / (1.0 + gWrap));
+  // Light lands in two clear tones, so every mass reads as a drawn shape.
+  float soft = saturate((nl + gWrap) / (1.0 + gWrap));
+  float front = mix(soft, 0.52 * smoothstep(0.20, 0.30, soft) + 0.48 * smoothstep(0.60, 0.72, soft), gSteps);
   float vl = saturate(dot(geometryViewDir, -directLight.direction));
   float back = gThrough * (0.25 + 1.6 * vl * vl * vl) * (0.55 + 0.45 * saturate(-nl));
   reflectedLight.directDiffuse += directLight.color * BRDF_Lambert(material.diffuseColor) * (front + back * gThroughTint);

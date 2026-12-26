@@ -9,7 +9,8 @@ export class FieldCamera {
     this.camera = new PerspectiveCamera(36, 1, 0.5, 400);
     this.look = { x: 0, y: 0, zoom: 0 };
     this.target = new Vector3();
-    this.wanted = { x: 0, z: 0, distance: 40, heading: 0, pitch: 0.82 };
+    this.wanted = { x: 0, z: 0, distance: 40, heading: 0, pitch: 0.82, lift: 0.6 };
+    this.lift = 0.6;
     this.turn = 0;
     this.tilt = 0;
     this.zoom = 1;
@@ -18,9 +19,9 @@ export class FieldCamera {
     this.distance = 40;
   }
 
-  /** Aims at a place from the side of `heading`. */
-  frame(x, z, distance, heading, pitch = 0.82) {
-    Object.assign(this.wanted, { x, z, distance, heading, pitch });
+  /** Aims `lift` metres above a place, from the side of `heading`. */
+  frame(x, z, distance, heading, pitch = 0.82, lift = 0.6) {
+    Object.assign(this.wanted, { x, z, distance, heading, pitch, lift });
   }
 
   resetView() {
@@ -38,7 +39,8 @@ export class FieldCamera {
     const quick = snap ? 1 : ease(9, dt);
     target.x += (wanted.x - target.x) * slow;
     target.z += (wanted.z - target.z) * slow;
-    target.y = this.ground.heightAt(target.x, target.z) * 0.5 + 0.6;
+    this.lift += (wanted.lift - this.lift) * slow;
+    target.y = this.ground.heightAt(target.x, target.z) * 0.5 + this.lift;
     const heading = wanted.heading + this.turn;
     this.heading += Math.atan2(Math.sin(heading - this.heading), Math.cos(heading - this.heading)) * (look.x ? quick : slow);
     this.pitch += (Math.min(1.45, Math.max(0.3, wanted.pitch + this.tilt)) - this.pitch) * quick;

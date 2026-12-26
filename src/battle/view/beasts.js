@@ -1,6 +1,6 @@
-import { BackSide, BufferAttribute, BufferGeometry, Color, DoubleSide, MeshBasicMaterial, MeshToonMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DoubleSide } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { lightRamp } from './style.js';
+import { matte } from './style.js';
 
 /**
  * Stand-in dragons until the finished models arrive. Each is one clear outline cut from simple
@@ -8,12 +8,12 @@ import { lightRamp } from './style.js';
  * They face +Z, stand on the ground and are about three metres long at size 1.
  */
 const HIDE = {
-  ember: { back: '#352a26', side: '#5a4034', belly: '#8a5a3c', horn: '#1c1715', skin: '#3f2620', eye: '#ffb14a' },
-  frost: { back: '#7f8a8a', side: '#a9b0ac', belly: '#d3d3c9', horn: '#4c5558', skin: '#68777a', eye: '#cfeef5' },
-  storm: { back: '#2c3138', side: '#47505a', belly: '#7c8287', horn: '#15181c', skin: '#363c46', eye: '#e8e2ff' },
-  stone: { back: '#4f4b43', side: '#726c5f', belly: '#979080', horn: '#33302a', skin: '#57503f', eye: '#e6c26a' },
-  tide: { back: '#263530', side: '#3d534a', belly: '#7f8c76', horn: '#1a2421', skin: '#30463f', eye: '#b9e0c8' },
-  meadow: { back: '#63492a', side: '#8f7040', belly: '#c2a56c', horn: '#352817', skin: '#6c4a29', eye: '#f3d27a' },
+  ember: { back: '#5b3426', side: '#94512f', belly: '#dba064', horn: '#3a2a22', skin: '#b5532c', eye: '#ffc04a' },
+  frost: { back: '#6f8f9c', side: '#a3bcc0', belly: '#eee9d8', horn: '#52636b', skin: '#87aab5', eye: '#d8f4fa' },
+  storm: { back: '#39424f', side: '#5a6676', belly: '#c0b9a6', horn: '#26292f', skin: '#4d5a72', eye: '#efe6ff' },
+  stone: { back: '#6d675c', side: '#a39f98', belly: '#d8cdb4', horn: '#4d463d', skin: '#887a63', eye: '#f0c25a' },
+  tide: { back: '#2c5a56', side: '#4f8a80', belly: '#d5d3ae', horn: '#22403e', skin: '#33736e', eye: '#d8f0c8' },
+  meadow: { back: '#8a5f2c', side: '#c9983f', belly: '#f3dca4', horn: '#5c3a26', skin: '#a9732f', eye: '#fff0b0' },
 };
 
 /**
@@ -163,7 +163,10 @@ function sculptDragon(kind) {
   const hide = Object.fromEntries(Object.entries(HIDE[kind.type]).map(([name, value]) => [name, new Color(value)]));
   const { len, girth: g, legs, neck, up, tail, head, snout, hunch = 0 } = form;
   const sculpt = new Sculpt();
-  const skin = (around) => (around > 0.35 ? hide.back : around > -0.45 ? hide.side : hide.belly);
+  // Color runs softly from the back, over the flanks, to a pale belly.
+  const mixed = new Color();
+  const blend = (around) => (around > 0 ? mixed.lerpColors(hide.side, hide.back, Math.min(1, around * 1.5)) : mixed.lerpColors(hide.side, hide.belly, Math.min(1, -around * 1.5)));
+  const skin = (around) => blend(around);
 
   const hipY = legs + g * 0.85;
   const chestY = hipY + g * 0.12 + hunch;
@@ -374,20 +377,19 @@ const BEND = /* glsl */ `
   transformed.z += lunge * fore * 0.4;
   transformed.y -= lunge * fore * 0.12;`;
 
-const bendable = (material, uniforms, grow = 0) => {
+const bendable = (material, uniforms) => {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 limb; uniform float stride, gait, sway, lunge;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${BEND}\n${grow ? `transformed += normal * ${grow.toFixed(3)};` : ''}`);
-    if (grow) return;
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${BEND}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float flash, iced;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.74, 0.78), iced * 0.75);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.93, 0.82), flash * 0.7);`);
   };
-  material.customProgramCacheKey = () => `beast${grow}`;
+  material.customProgramCacheKey = () => 'beast';
   return material;
 };
 
@@ -395,7 +397,7 @@ const bendable = (material, uniforms, grow = 0) => {
 export class Beasts {
   constructor() {
     this.shapes = new Map();
-    this.wingMaterial = new MeshToonMaterial({ vertexColors: true, gradientMap: lightRamp(), side: DoubleSide });
+    this.wingMaterial = matte({ vertexColors: true, side: DoubleSide });
   }
 
   shape(kind) {
@@ -403,15 +405,14 @@ export class Beasts {
     return this.shapes.get(kind.id);
   }
 
-  /** Materials for one dragon: its hide, and the outline in its clan's color. */
-  dress(outline) {
+  /** The hide of one dragon, with what moves it. */
+  dress() {
     const uniforms = {
       stride: { value: 0 }, gait: { value: 0 }, sway: { value: 0 }, lunge: { value: 0 }, flash: { value: 0 }, iced: { value: 0 },
     };
     return {
       uniforms,
-      hide: bendable(new MeshToonMaterial({ vertexColors: true, gradientMap: lightRamp() }), uniforms),
-      outline: bendable(new MeshBasicMaterial({ color: outline, side: BackSide }), uniforms, 0.045),
+      hide: bendable(matte({ vertexColors: true }), uniforms),
     };
   }
 
@@ -427,10 +428,10 @@ export class Beasts {
 /** The Sleeper: an old dragon coiled on its mound, half taken back by the ground. */
 export function sculptSleeper() {
   const sculpt = new Sculpt();
-  const back = new Color('#5a5139');
-  const side = new Color('#8b7544');
-  const belly = new Color('#b7995a');
-  const horn = new Color('#d0c4a2');
+  const back = new Color('#7c7a3a');
+  const side = new Color('#b99a4e');
+  const belly = new Color('#e6c987');
+  const horn = new Color('#f3e6c4');
   const path = [];
   for (let i = 0; i <= 12; i += 1) {
     const t = i / 12;
@@ -439,7 +440,7 @@ export function sculptSleeper() {
     const thick = 0.12 + 0.72 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.62) * (t > 0.86 ? 0.7 : 1);
     path.push([Math.sin(angle) * away, thick * 0.62 + (1 - t) * 0.75, Math.cos(angle) * away, thick, thick * 0.92]);
   }
-  sculpt.tube(path, (around, along) => (around > 0.3 ? (Math.floor(along * 46) % 2 ? back : new Color('#66603a')) : around > -0.2 ? side : belly), { sides: 13, steps: 5 });
+  sculpt.tube(path, (around, along) => (around > 0.3 ? (Math.floor(along * 46) % 2 ? back : new Color('#8b863f')) : around > -0.2 ? side : belly), { sides: 13, steps: 5 });
   const at = path.at(-1);
   const ahead = unit(minus(at, path.at(-2)));
   const out = unit([ahead[2], 0, -ahead[0]]);

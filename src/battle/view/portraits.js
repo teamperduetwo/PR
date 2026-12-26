@@ -1,8 +1,8 @@
 import {
-  AmbientLight, Box3, Color, DirectionalLight, Mesh, MeshToonMaterial, OrthographicCamera, Scene, Vector3, WebGLRenderTarget,
+  AmbientLight, Box3, Color, DirectionalLight, Mesh, OrthographicCamera, Scene, Vector3, WebGLRenderTarget,
 } from 'three';
 import { DRAGONS } from '../rules/dragons.js';
-import { lightRamp } from './style.js';
+import { matte } from './style.js';
 
 const WIDTH = 224;
 const HEIGHT = 160;
@@ -14,7 +14,7 @@ export async function drawPortraits(renderer, beasts, breathe) {
   const sun = new DirectionalLight('#ffe2b8', 3.4);
   sun.position.set(-2, 4, 2.5);
   scene.add(sun, new AmbientLight('#9fb0bd', 1.5));
-  const hide = new MeshToonMaterial({ vertexColors: true, gradientMap: lightRamp() });
+  const hide = matte({ vertexColors: true });
   const camera = new OrthographicCamera();
   const canvas = document.createElement('canvas');
   canvas.width = WIDTH;

@@ -4,12 +4,14 @@ import { Random, cos, length, sin } from './exact.js';
 
 /**
  * A computer-made clan. It uses only what a player can see: the wind, the fires, its own deck.
- * `skill` from 0 to 1 is how many teams it thinks through and how well it reads the wind.
+ * `skill` from 0 to 1 is how many teams it thinks through, how well it reads the wind and how often
+ * it makes a beginner's mistakes: a dragon left at home, or an order that doesn't suit it.
  */
 export class Keeper {
-  constructor({ seed, skill = 0.6, style = null, lineup = null }) {
+  constructor({ seed, skill = 0.6, style = null, lineup = null, gentle = false }) {
     this.random = new Random(seed);
     this.skill = skill;
+    this.gentle = gentle; // always fields one dragon too few, for a player's first match
     this.style = style; // fixes one order for every dragon, for tests
     this.lineup = lineup; // always tries to field these first, for tests
   }
@@ -64,6 +66,8 @@ export class Keeper {
       }
     }
     if (this.lineup) best = [...new Set([...this.lineup, ...best])].slice(0, size);
+    const forgets = this.gentle || this.random.next() < 0.4 - this.skill;
+    if (forgets && size > 1) best = best.slice(0, size - 1);
     return this.#arrange(best, match, clanId);
   }
 
@@ -102,6 +106,7 @@ export class Keeper {
 
   #order(kind) {
     const roll = this.random.next();
+    if (this.random.next() > this.skill + 0.5) return ['guard', 'hunt', 'flank', 'watch'][this.random.int(4)];
     if (kind.role === 'guard') return roll < 0.7 ? 'guard' : 'hunt';
     if (kind.role === 'caller') return roll < 0.6 ? 'watch' : roll < 0.85 ? 'guard' : 'hunt';
     if (roll < 0.35) return 'hunt';
