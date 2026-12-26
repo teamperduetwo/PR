@@ -19,8 +19,8 @@ const GAITS = {
 const WALK = 1.6;
 const RUN = 4.6;
 
-/** Eyelids close about this axis; from the Marigale's sculpt. */
-const LID = new Vector3(0, 1, 0).cross(new Vector3(0.5, 0.03, 0.86)).normalize();
+/** Eyelids close about this axis; from the eye in the Harrowhorn's sculpt. */
+const LID = new Vector3(0, 1, 0).cross(new Vector3(0.8, 0.1, 0.6)).normalize().applyAxisAngle(X, 0.2);
 const LID_OPEN = 0.1;
 const LID_SHUT = 2.5;
 
