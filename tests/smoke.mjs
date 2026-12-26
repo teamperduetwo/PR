@@ -71,12 +71,15 @@ try {
     player.walker.place({ x: x + 1.8, z: z + 1.8 }, player.walker.heading);
   });
   await step(1.2, 12);
+  await shot('5-prompt');
   await page.keyboard.press('KeyE');
   await step(0.6, 6);
-  await shot('5-dragon');
+  await page.waitForTimeout(700); // the notice slides in on the browser's own clock
+  await shot('6-dragon');
   assert.equal(await page.evaluate(() => window.game.village.companion.friend), true, 'the dragon became a friend');
   await page.keyboard.press('Escape');
-  await shot('6-menu');
+  await page.waitForTimeout(800);
+  await shot('7-menu');
   assert.equal(await page.evaluate(() => window.game.paused), true, 'Escape opens the menu');
   assert.deepEqual(errors, []);
   console.log('The opening, village, dragon and menu all work.');

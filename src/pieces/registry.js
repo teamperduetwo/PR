@@ -7,7 +7,7 @@
  * `weight` is the piece's share of the loading bar, roughly its download in megabytes.
  */
 export const registry = {
-  ui: { weight: 0.2, load: null, standIn: () => import('./ui/standin.js') },
+  ui: { weight: 0.6, load: () => import('./ui/index.js'), standIn: () => import('./ui/standin.js') },
   cinematic: { weight: 4, load: null, standIn: () => import('./cinematic/standin.js') },
   loading: { weight: 0.5, load: null, standIn: () => import('./loading/standin.js') },
   village: { weight: 12, load: null, standIn: () => import('./village/standin.js') },

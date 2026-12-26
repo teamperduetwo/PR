@@ -1,10 +1,11 @@
-import { Scene } from 'three';
+import { Scene, Vector3 } from 'three';
 import { applyCraft } from '../craft/index.js';
 import { Companion } from '../play/companion.js';
 import { FollowCamera } from '../craft/camera/followCamera.js';
 import { Player } from '../play/player.js';
 
 const GREET_DISTANCE = 3.4;
+const PROMPT_HEIGHT = 1.9;
 const GOALS = {
   meet: 'Find the dragon waiting in the village',
   greet: 'Say hello to the dragon',
@@ -38,6 +39,7 @@ export class VillageStage {
     this.look = { ...look, ...world.look };
 
     this.scene = new Scene();
+    this.promptPoint = new Vector3();
     this.scene.add(world.object, hero.object);
 
     this.player = new Player(hero, world, input);
@@ -55,12 +57,14 @@ export class VillageStage {
 
   enter() {
     this.input.enabled = true;
+    this.ui.showControls(!this.companion.friend);
     this.#refreshGoal();
   }
 
   leave() {
     this.input.enabled = false;
     this.ui.setPrompt(null);
+    this.ui.showControls(false);
   }
 
   update(dt, t) {
@@ -80,15 +84,31 @@ export class VillageStage {
   #refreshGoal() {
     const near = this.#canGreet();
     this.ui.setGoal(this.companion.friend ? GOALS.explore : near ? GOALS.greet : GOALS.meet);
-    this.ui.setPrompt(near ? { key: 'E', text: 'Say hello' } : null);
+    if (!near) {
+      this.ui.setPrompt(null);
+      return;
+    }
+    // Shown above the dragon's head.
+    const point = this.promptPoint.copy(this.companion.walker.position);
+    point.y += PROMPT_HEIGHT;
+    this.camera.updateMatrixWorld();
+    point.project(this.camera);
+    this.ui.setPrompt({
+      key: 'E',
+      text: 'Say hello',
+      x: (point.x * 0.5 + 0.5) * innerWidth,
+      y: (0.5 - point.y * 0.5) * innerHeight,
+      onPress: () => this.#interact(),
+    });
   }
 
   #interact() {
     if (!this.input.enabled || !this.#canGreet()) return;
     this.companion.greet();
+    this.ui.showControls(false); // whoever gets here knows how to move, and the notice needs the room
     this.save.dragons.push({ species: 'marigale' });
     this.onSave();
-    this.ui.toast('The Marigale likes you! She will follow you now.');
+    this.ui.toast({ icon: 'bond', kind: 'good', title: 'A new friend', text: 'The Marigale will follow you now.' });
     this.#refreshGoal();
   }
 }
