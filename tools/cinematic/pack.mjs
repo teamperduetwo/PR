@@ -1,5 +1,5 @@
 /**
- * Turns the text files that the bake scripts write (world-data.js, dragon-data.js, keeper-data.js)
+ * Turns the text files that the bake scripts write (world-data.js, dragon-data.js)
  * into the binary files that the game loads, which are a quarter smaller.
  *
  *     node tools/cinematic/pack.mjs <folder with the *-data.js files>
@@ -23,7 +23,7 @@ async function pack(value, name) {
   return Object.fromEntries(entries);
 }
 
-for (const name of ['world', 'dragon', 'keeper']) {
+for (const name of ['world', 'dragon']) {
   const { default: data } = await import(pathToFileURL(resolve(from, `${name}-data.js`)));
   index[name] = await pack(data, name);
 }

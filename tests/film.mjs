@@ -1,7 +1,7 @@
 /** Plays the real opening on a clock moved by hand, and takes a picture of each part. */
 import { withGame } from './browser.mjs';
 
-await withGame({ query: 'standin=village,hero,dragon', port: 4197, width: 960, height: 540 }, async ({ page, step, pass, until, shot }) => {
+await withGame({ query: 'standin=hero,dragon', port: 4197, width: 960, height: 540 }, async ({ page, step, pass, until, shot }) => {
   const play = page.getByRole('button', { name: 'Begin' });
   await play.waitFor();
   await page.waitForTimeout(1200);

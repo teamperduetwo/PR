@@ -9,7 +9,10 @@
  */
 export const registry = {
   ui: { weight: 0.2, load: () => import('./ui/index.js'), standIn: () => import('./ui/standin.js') },
-  cinematic: { weight: 5, load: () => import('./cinematic/index.js'), standIn: () => import('./cinematic/standin.js') },
+  cinematic: {
+    weight: 4, load: () => import('./cinematic/index.js'), standIn: () => import('./cinematic/standin.js'),
+    files: ['ao', 'far', 'flow', 'h', 's'].map((name) => `cinematic/world-${name}.bin`),
+  },
   loading: { weight: 0.1, load: () => import('./loading/index.js'), standIn: () => import('./loading/standin.js') },
   village: {
     weight: 3, load: () => import('./village/index.js'), standIn: () => import('./village/standin.js'),

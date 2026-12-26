@@ -1,3 +1,5 @@
+import { Scene } from 'three';
+import { apply as dressLand } from '../../craft/world/index.js';
 import { loadFilmData } from './film/data.js';
 import { DURATION, TITLE } from './film/film.js';
 import { Score } from './film/sound.js';
@@ -26,17 +28,24 @@ export function openTheatre(context) {
 
 /** The film draws itself: its mist and clouds need the depth of its own scene. */
 class Theatre {
-  static async create({ renderer, assets, audio, breathe }) {
+  static async create(context) {
+    const { renderer, assets, audio, breathe, quality, world } = context;
     const theatre = new Theatre(renderer, audio);
     const data = await loadFilmData(assets);
+    // The golden half is shot in the game's own village. With a stand-in village, the film brings the real one.
+    const { valley } = world?.valley ? world : await (await import('../village/index.js')).create(context);
+    const land = new Scene();
+    land.add(valley.object);
+    await dressLand({ scene: land, renderer, quality, pieces: { world: valley } });
+    await breathe();
     await theatre.#asFilm(async () => {
-      Object.assign(theatre, await createStage({ renderer, data }));
+      Object.assign(theatre, await createStage({ renderer, data, village: valley, land }));
     });
     theatre.film.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     theatre.resize(innerWidth, innerHeight, 1, 1);
     // Draw one frame of each kind of scene now, so that no shot waits for its shaders.
     const { film } = theatre;
-    for (const pose of [() => film.waiting(2, 0.5), () => film.update(35), () => film.update(46), () => film.update(TITLE_MOMENT)]) {
+    for (const pose of [() => film.update(26), () => film.update(35), () => film.update(46), () => film.update(58), () => film.waiting(2, 0.5), () => film.update(TITLE_MOMENT)]) {
       pose();
       theatre.render(1);
       await breathe();
@@ -176,6 +185,7 @@ class Theatre {
     open = null;
     removeEventListener('pointermove', this.onPointer);
     this.score?.stop(2);
+    this.set.gold.dispose();
     this.rig.dispose();
   }
 }

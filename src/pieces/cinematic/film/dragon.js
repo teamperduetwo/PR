@@ -24,12 +24,12 @@ const FS = `varying vec3 vW,vN,vO; varying vec4 vM; uniform vec3 cBack,cBelly,cW
  float n=nz(vO.xz*.13+vO.y*.07).r,f=nz(vO.zy*.7+vO.x*.3).b;
  if(skin<.02){ // hide: painted back-to-flank gradient, soft dapples, scale rows, cream belly plates
    float up=sat(.5+.5*normalize(vN).y*0.+ (vO.y+.35)*.55); vec3 fl=mix(cBack,mix(cBelly,cMark,.35),.34); c=mix(fl,cBack*.78,smoothstep(.25,.95,up+(n-.5)*.5));
-   vec2 sp=vO.zy*vec2(1.35,1.6)+vO.x*.5; float dap=smoothstep(.61,.66,nz(sp*.19+.2).g)*smoothstep(.15,.5,up); c=mix(c,mix(cMark,cBelly,.35),dap*.22);
-   vec2 q=vec2(vO.z*9.5/uSize,(atan(vO.x,vO.y+.1))*7.); q.x+=.5*mod(floor(q.y),2.); vec2 e=fract(q)-.5; float sc=smoothstep(.55,.15,length(e*vec2(1.,.85)-vec2(.12,0.))); float near=exp(-distance(vW,cameraPosition)*.045); c*=mix(1.,.80+.34*sc,near*(1.-vM.r)); N=normalize(N+near*.14*(1.-vM.r)*vec3(0.,e.y,e.x));
-   float pl=abs(fract(vO.z*3.4/uSize)-.5)*2.; vec3 be=cBelly*(.80+.24*smoothstep(0.,.35,pl)); c=mix(c,be,vM.r); c=mix(c,mix(vec3(.10,.075,.06),vec3(.55,.45,.31),sat((-vO.z+3.75)*.62)),vM.g); c*=.88+.24*f; }
- else if(vM.g>.3){ float r=vM.r; c=mix(cBack*.62,mix(cBack,cMark,.7),smoothstep(.35,1.,r)); c*=.84+.3*f; thru=cMark*.22; }
+   vec2 sp=vO.zy*vec2(1.35,1.6)+vO.x*.5; 
+   vec2 q=vec2(vO.z*9.5/uSize,(atan(vO.x,vO.y+.1))*7.); q.x+=.5*mod(floor(q.y),2.); vec2 e=fract(q)-.5; float sc=smoothstep(.55,.15,length(e*vec2(1.,.85)-vec2(.12,0.))); float near=exp(-distance(vW,cameraPosition)*.045); 
+   float pl=abs(fract(vO.z*3.4/uSize)-.5)*2.; vec3 be=cBelly*(.80+.24*smoothstep(0.,.35,pl)); c=mix(c,be,vM.r); c=mix(c,mix(vec3(.10,.075,.06),vec3(.55,.45,.31),sat((-vO.z+3.75)*.62)),vM.g); c*=1.10; }
+ else if(vM.g>.3){ float r=vM.r; c=mix(cBack*.62,mix(cBack,cMark,.7),smoothstep(.35,1.,r)); thru=cMark*.22; }
  else { // wing skin: glows when the sun is behind it, darker towards the bones, fine veins
-   float v=nz(vO.xz*.16).g; float vein=smoothstep(.035,.0,abs(fract(nz(vO.xz*.085+.3).r*5.)-.5))*.35; float edge=smoothstep(.35,.85,skin); c=mix(cBack*.75,cWing,edge*.86); c=mix(c,cMark,smoothstep(.58,.70,nz(vO.xz*.10+.1).g)*.16*edge); c*=.80+.36*v; c*=1.-vein; thru=cWing*mix(vec3(1.),cWing/max(cWing.r,max(cWing.g,cWing.b)),.7)*(.26+.42*edge)*(1.-vein*1.2); }
+   float v=nz(vO.xz*.16).g; float vein=0.; float edge=smoothstep(.35,.85,skin); c=mix(cBack*.75,cWing,edge*.86); c*=1.05; c*=1.-vein; thru=cWing*mix(vec3(1.),cWing/max(cWing.r,max(cWing.g,cWing.b)),.7)*(.26+.42*edge)*(1.-vein*1.2); }
  vec3 o=shade(c,N,vW,ao,thru,.16); if(skin<.02) o+=uSunCol*gloss(N,vW,38.)*.10*ao*nearShadow(vW,N); gl_FragColor=vec4(o,1.); }`;
 const EYE = `varying vec3 vW,vN,vO; uniform vec3 cMark; uniform float uLid; void main(){ ${CLIP} vec3 N=normalize(vN); vec3 d=normalize(vO); vec2 p=d.xy; float r=length(p); if(d.z<0.) r=2.;
  float a=atan(p.y,p.x); vec3 c=mix(vec3(.62,.30,.045),vec3(.95,.66,.20),smoothstep(.15,.6,r)*(.55+.6*nz(vec2(a*1.3,r*.25)).b)); c=mix(c,vec3(.10,.045,.02),smoothstep(.62,.80,r)); float pu=1.-smoothstep(.0,.045,abs(p.x)-.13*sqrt(max(0.,1.-p.y*p.y/.42))); c=mix(c,vec3(.004),pu);
