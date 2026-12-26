@@ -28,6 +28,7 @@ because they are part of that look. Other teams' systems come in where they pass
     npm run film                      # pictures of the opening, from title to village
     npm run arrival                   # the first view beside the approved picture
     npm run look                      # pictures of the finished pieces in tests/output/ (slow)
+    node tools/camera/views.mjs       # the views along a new player's path, after a build
 
 Useful addresses: `?skip` (straight to the village), `?debug` (frame rate, draw calls),
 `?standin=village,hero` or `?standin=all` (simple stand-ins), `?craft=light,world` (only those teams'
