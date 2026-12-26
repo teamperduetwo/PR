@@ -6,7 +6,8 @@ its main selling point. Read [CONVENTIONS.md](CONVENTIONS.md) for scale, colour,
     npm install
     npm run dev                       # play it locally
     npm test                          # rules and movement
-    npm run build && npm run smoke    # plays the opening in a real browser, saves pictures
+    npm run smoke                     # plays the opening in a real browser with stand-ins
+    npm run look                      # pictures of the finished pieces in tests/output/ (slow)
 
 Useful addresses: `?skip` (straight to the village), `?debug` (frame rate, draw calls),
 `?standin=village,hero` or `?standin=all` (simple stand-ins), `?craft=light,world` (only those teams'
@@ -50,6 +51,10 @@ separate small pull request.
 **Work order.** Branch from `main`, keep a pull request to one subject, and merge often. Before
 you open it, run the checks above and look at the pictures in `tests/output/`. Put before and after
 pictures and the `?debug` numbers in the description when the look or speed changes.
+
+**Merging.** Pull requests that the project's own threads open are merged without a review, once the
+build passes and the author has looked at the pictures. Each merge to `main` publishes the site, so
+`main` must always be playable. Pull requests from outside need elijah's approval.
 
 ## Built for the whole game
 

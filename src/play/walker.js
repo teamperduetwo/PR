@@ -41,6 +41,10 @@ export class Walker {
     position.x += velocity.x * dt;
     position.z += velocity.z * dt;
     this.world.collide(position, this.radius);
+    if (!this.world.walkable(position.x, position.z)) {
+      position.x = fromX;
+      position.z = fromZ;
+    }
     if (dt > 0) {
       // Walking into a wall stops you, so the legs stop too.
       const movedX = (position.x - fromX) / dt;
