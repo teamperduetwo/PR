@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { Bone, Object3D, Vector2, Vector3 } from 'three';
 import { DragonMotion } from '../../src/craft/motion/dragon.js';
 import { HeroMotion } from '../../src/craft/motion/hero.js';
-import { Rig, X } from '../../src/craft/motion/rig.js';
+import { Rig, X, rememberRest } from '../../src/craft/motion/rig.js';
 import { advanceWind, windAt } from '../../src/craft/world/wind.js';
 
 /** Builds a skeleton from lines of `name parent x y z`; a name ending in * is made for both sides. */
@@ -109,6 +109,21 @@ test('a rig turns bones along the axes of the model, whichever way they point', 
   const after = lower.getWorldPosition(new Vector3());
   assert.ok(after.distanceTo(before.applyAxisAngle(X, 0.5)) < 1e-6);
   assert.ok(after.distanceTo(rig.at[rig.find('lower')]) < 1e-6);
+});
+
+test('a cloned model still remembers its rest pose', () => {
+  const object = new Object3D();
+  const bone = new Bone();
+  bone.name = 'bone';
+  bone.position.set(0.1, 1, 0.2);
+  bone.rotation.set(0.4, 1.1, -0.7);
+  object.add(bone);
+  const copy = rememberRest(object).clone();
+  copy.children[0].rotation.set(1, 0, 0);
+  copy.children[0].position.set(0, 0, 0);
+  new Rig(copy);
+  assert.ok(copy.children[0].quaternion.angleTo(bone.quaternion) < 1e-6);
+  assert.ok(copy.children[0].position.distanceTo(bone.position) < 1e-6);
 });
 
 for (const [name, make, Motion, feet, speeds] of [
