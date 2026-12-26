@@ -77,6 +77,20 @@ pictures and the `?debug` numbers in the description when the look or speed chan
 build passes and the author has looked at the pictures. Each merge to `main` publishes the site, so
 `main` must always be playable. Pull requests from outside need elijah's approval.
 
+## Ready for another platform
+
+After the proof of concept, the game may be rebuilt on another platform. New work follows these
+three rules, so that the rules and models can move with it. Existing code changes when it is next
+worked on, not before.
+
+- Game rules and numbers are plain data and plain functions. They don't import three.js or touch the
+  page, and `npm test` can run them alone. Drawing code reads their results.
+- Every new model has a full version and a light version, with the same size, origin and part names.
+- Gameplay never depends on something only a browser can do, such as a shader or a page element.
+  Effects may show what happened, but never decide it.
+
+This never makes the browser game plainer. Visual quality stays the first rule.
+
 ## Built for the whole game
 
 The village is the first stage. The open world, homestead, battle board and ranked play are further
