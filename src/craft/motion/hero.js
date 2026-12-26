@@ -12,16 +12,19 @@ const BACK = new Vector3(0, 0, -1);
 /** How the hero moves at a walk and at a run. Everything between is a blend by speed. */
 const GAITS = {
   walk: {
-    rate: 1.22, duty: 0.6, lift: 0.075, heel: -0.34, toe: 0.85, curl: 0.35,
+    rate: 0.98, duty: 0.61, lift: 0.075, heel: -0.34, toe: 0.85, curl: 0.35,
     crouch: 0.02, bob: 0.02, sway: 0.028, twist: 0.13, tip: 0.055, lean: 0.045,
     counter: 0.24, arm: 0.42, armBias: 0.02, elbow: 0.32, elbowSwing: 0.2, spread: 0.2, nod: 0.025,
   },
   run: {
-    rate: 1.92, duty: 0.3, lift: 0.17, heel: -0.12, toe: 1.05, curl: 0.95,
+    rate: 1.55, duty: 0.3, lift: 0.17, heel: -0.12, toe: 1.05, curl: 0.95,
     crouch: 0.055, bob: -0.045, sway: 0.012, twist: 0.2, tip: 0.05, lean: 0.24,
     counter: 0.42, arm: 0.82, armBias: 0.12, elbow: 1.42, elbowSwing: 0.32, spread: 0.3, nod: 0.05,
   },
 };
+
+/** Where the feet rest while standing, away from straight under the hips: nobody stands like a toy. */
+const STAND = [{ x: 0.035, z: 0.055, turn: 0.2 }, { x: -0.03, z: -0.045, turn: -0.34 }];
 
 const SIDES = ['L', 'R'];
 const _q = new Quaternion();
@@ -68,11 +71,11 @@ export class HeroMotion {
     });
     this.legLength = rest[this.sides[0].thigh].y - rest[this.sides[0].foot].y;
     const { thigh, shin, foot } = this.sides[0];
-    this.legReach = (rest[thigh].distanceTo(rest[shin]) + rest[shin].distanceTo(rest[foot])) * 0.96;
+    this.legReach = (rest[thigh].distanceTo(rest[shin]) + rest[shin].distanceTo(rest[foot])) * 0.985;
     this.feet = new Feet(homes, heightAt);
     this.toModel = new Matrix4();
 
-    this.gait = { ...GAITS.walk, offsets: [0, 0.5], restless: 0.07 };
+    this.gait = { ...GAITS.walk, offsets: [0, 0.5], restless: 0.07, stand: STAND, stretch: this.legLength * 0.55 };
     this.motion = { speed: 0, turning: 0, grounded: true };
     this.speed = 0;
     this.go = 0;
@@ -112,7 +115,7 @@ export class HeroMotion {
         bend: (k) => 0.55 + 0.75 * k, damping: 2, bodies: [...torso, ...limbs],
       }),
       new Strands(this.rig, [chain('braid', 3)], {
-        stiffness: 40, air: 0.35, flutter: 0.15, bend: 1.0, damping: 2.2, bodies: torso, seed: 1,
+        stiffness: 150, air: 0.22, flutter: 0.06, bend: 0.45, damping: 4, bodies: torso, seed: 1,
       }),
       new Strands(this.rig, [chain('knot', 3), chain('hairB', 2), chain('hairL', 2), chain('hairR', 2)], {
         stiffness: (k) => 420 - 220 * k, air: 0.9, weight: 0.25, flutter: 0.8, bend: 0.55, damping: 5, bodies: torso, seed: 2,
@@ -143,9 +146,9 @@ export class HeroMotion {
     this.feet.update(dt, object.position, object.rotation.y, this.gait);
 
     if (dt > 0) {
-      const push = clamp((this.speed - this.lastSpeed) / dt, -14, 14);
+      const push = clamp((this.speed - this.lastSpeed) / dt, -9, 14);
       this.lastSpeed = this.speed;
-      this.lean.update(push * 0.022, dt);
+      this.lean.update(push * 0.018, dt);
       this.bank.update(clamp(motion.turning * Math.min(this.speed, RUN) * 0.016, -0.3, 0.3), dt);
     }
 
@@ -211,11 +214,11 @@ export class HeroMotion {
     const height =
       bob - gait.crouch * mix(0.55, 1, effort) * ground - 0.006 * Math.abs(shiftWeight) - 0.002 * breath * still +
       this.height.update(0, dt) + this.drop.value;
-    const sway = gait.sway * Math.cos(beat - middle) * active + shiftWeight * 0.026;
+    const sway = gait.sway * Math.cos(beat - middle) * active + shiftWeight * 0.034;
     rig.shift(this.hips, sway, Math.max(height, -this.legLength * 0.42), 0);
 
     const twist = -gait.twist * Math.cos(beat) * active + shiftWeight * 0.05;
-    const tip = gait.tip * Math.cos(beat - middle) * active + shiftWeight * 0.05;
+    const tip = gait.tip * Math.cos(beat - middle) * active + shiftWeight * 0.075;
     const lean = gait.lean * active + this.lean.value;
     const squash = clamp(-this.height.value * 2.2, -0.15, 0.6);
 
@@ -315,7 +318,7 @@ export class HeroMotion {
       if (foot.swing < 0) sink = Math.max(sink, rig.shortfall(side.thigh, _target, this.legReach));
     });
     if (sink > 0) {
-      rig.moved[this.hips].y -= sink * (1 - air);
+      rig.moved[this.hips].y -= Math.min(sink, this.legLength * 0.16) * (1 - air);
       rig.solve();
     }
     this.sides.forEach((side, i) => {
@@ -402,7 +405,7 @@ export class HeroMotion {
     for (const side of this.sides) {
       rig.turn(side.eye, X, glance.y);
       rig.turn(side.eye, Y, glance.x + lead);
-      rig.turn(side.lid, X, shut * 1.466 + clamp(glance.y, 0, 0.1));
+      rig.turn(side.lid, X, shut * 1.152 + clamp(glance.y, 0, 0.1));
       rig.turn(side.brow, X, -this.cheering * 0.12);
     }
   }

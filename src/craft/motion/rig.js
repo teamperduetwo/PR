@@ -31,6 +31,25 @@ export function frame(along, hinge, out) {
 }
 
 /**
+ * Notes how a model's bones stand before anything moves them. A piece that poses its own bones
+ * calls this right after loading, so that a Rig made later still finds the pose it was made in.
+ */
+export function rememberRest(object) {
+  object.traverse((node) => {
+    if (node.isBone) node.userData.rest = { position: node.position.clone(), quaternion: node.quaternion.clone() };
+  });
+  return object;
+}
+
+function restore(object) {
+  object.traverse(({ position, quaternion, userData }) => {
+    if (!userData.rest) return;
+    position.copy(userData.rest.position);
+    quaternion.copy(userData.rest.quaternion);
+  });
+}
+
+/**
  * Poses a skeleton in the space of its model: metres, Y up, facing +Z.
  *
  * Every rotation is a turn away from the rest pose, measured along the model's own axes and
@@ -41,7 +60,7 @@ export function frame(along, hinge, out) {
 export class Rig {
   constructor(object) {
     // The model may already be moving; everything here is measured from how it was made.
-    object.traverse((node) => node.isSkinnedMesh && node.skeleton.pose());
+    restore(object);
     object.updateWorldMatrix(true, true);
     const toModel = new Matrix4().copy(object.matrixWorld).invert();
     this.object = object;
@@ -148,7 +167,7 @@ export class Rig {
     _dir.multiplyScalar(1 / wanted);
     // Ease into full stretch, so that knees don't snap straight.
     const full = upper + lower;
-    const soft = full * 0.04;
+    const soft = full * 0.02;
     const start = full - soft;
     let distance = wanted;
     if (wanted > start) distance = start + soft * (1 - Math.exp(-(wanted - start) / soft));
