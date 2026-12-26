@@ -1,13 +1,26 @@
 import { Color, Vector3 } from 'three';
+import { SurfaceLibrary, surfaceInfo } from '../../craft/surface/library.js';
 import { create as createValley } from './valley/village.js';
 
 const DEEPEST_WADE = 0.55;
 const CAMERA_CLEARING = 2.2;
 
+/** The painted surfaces that the valley lays over its buildings, fences and stones. */
+async function loadPaintings(assets) {
+  const library = new SurfaceLibrary(assets);
+  await library.load(['timber-beam', 'thatch', 'rock']);
+  const take = (name) => ({ ...surfaceInfo(name), ...library.textures(name) });
+  return { timber: take('timber-beam'), thatch: take('thatch'), stone: take('rock') };
+}
+
 /** Connects the village thread's valley, in ./valley/, to the game. */
 export async function create({ renderer, assets, quality, onProgress }) {
-  const [gi, ao] = await Promise.all([assets.binary('village/gi.bin'), assets.binary('village/ao.bin')]);
-  const valley = await createValley({ renderer, onProgress, quality, bake: { gi, ao } });
+  const [gi, ao, painted] = await Promise.all([
+    assets.binary('village/gi.bin'),
+    assets.binary('village/ao.bin'),
+    quality === 'low' ? null : loadPaintings(assets),
+  ]);
+  const valley = await createValley({ renderer, onProgress, quality, painted, bake: { gi, ao } });
   const { heightAt, waterLevel, environment } = valley;
 
   return {
