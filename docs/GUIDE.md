@@ -6,7 +6,8 @@ its main selling point. Read [CONVENTIONS.md](CONVENTIONS.md) for scale, colour,
     npm install
     npm run dev                       # play it locally
     npm test                          # rules and movement
-    npm run build && npm run smoke    # plays the opening in a real browser, saves pictures
+    npm run smoke                     # plays the opening in a real browser with stand-ins
+    npm run look                      # pictures of the finished pieces in tests/output/ (slow)
 
 Useful addresses: `?skip` (straight to the village), `?debug` (frame rate, draw calls),
 `?standin=village,hero` or `?standin=all` (simple stand-ins), `?craft=light,world` (only those teams'

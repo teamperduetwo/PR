@@ -7,12 +7,12 @@
  * `weight` is the piece's share of the loading bar, roughly its download in megabytes.
  */
 export const registry = {
-  ui: { weight: 0.2, load: null, standIn: () => import('./ui/standin.js') },
+  ui: { weight: 0.6, load: null, standIn: () => import('./ui/standin.js') },
   cinematic: { weight: 4, load: null, standIn: () => import('./cinematic/standin.js') },
   loading: { weight: 0.5, load: null, standIn: () => import('./loading/standin.js') },
-  village: { weight: 12, load: null, standIn: () => import('./village/standin.js') },
+  village: { weight: 12, load: () => import('./village/index.js'), standIn: () => import('./village/standin.js') },
   hero: { weight: 4, load: null, standIn: () => import('./hero/standin.js') },
-  dragon: { weight: 4, load: null, standIn: () => import('./dragon/standin.js') },
+  dragon: { weight: 2, load: () => import('./dragon/index.js'), standIn: () => import('./dragon/standin.js') },
 };
 
 const wanted = new URLSearchParams(location.search).get('standin')?.split(',') ?? [];

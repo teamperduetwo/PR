@@ -131,7 +131,6 @@ export class Game {
     this.ui.showSkip(true);
     const skip = () => cinematic.skip();
     const stop = ['Space', 'Enter'].map((code) => this.input.onPress(code, skip));
-    this.ui.onSkip(skip);
     await this.#until(() => cinematic.finished);
     stop.forEach((off) => off());
     this.ui.showSkip(false);
