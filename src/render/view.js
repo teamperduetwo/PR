@@ -124,7 +124,7 @@ function createFinalMaterial() {
       float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main() {
         vec3 color = texture2D(image, vUv).rgb;
-        color = mix(color, texture2D(glow, vUv).rgb, glowStrength);
+        color += texture2D(glow, vUv).rgb * glowStrength;
         color = clamp(TONE_MAP(color), 0.0, 1.0);
 
         // The grade works on linear colour, before the change to sRGB.
@@ -135,7 +135,7 @@ function createFinalMaterial() {
         color *= mix(vec3(1.0), highlightTint, 0.6 * smoothstep(0.35, 1.0, luma));
         vec2 edge = (vUv - 0.5) * vec2(aspect, 1.0) * 0.72;
         color *= 1.0 - vignette * smoothstep(0.25, 0.95, length(edge));
-        color = sRGBTransferOETF(vec4(clamp(color, 0.0, 1.0), 1.0)).rgb;
+        color = pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2)); // lifts the darkest tones a little more than sRGB does
         color = mix(color, fadeColor, fade);
         color += (hash(gl_FragCoord.xy + seed) - 0.5) / 255.0;
         gl_FragColor = vec4(color, 1.0);

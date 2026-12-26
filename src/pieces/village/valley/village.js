@@ -11,7 +11,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // bake: optional { gi, ao } as ArrayBuffers (assets/gi.bin and ao.bin); without it the text copy in bake.js is loaded.
 // quality: 'low' | 'medium' | 'high' changes how much grass and how many trees are drawn.
-export async function create({ renderer, onProgress = () => {}, bake: baked = null, painted = null, quality = 'high' }) {
+export async function create({ renderer, onProgress = () => {}, bake: baked = null, quality = 'high' }) {
 const QK = { low: 0.45, medium: 0.72, high: 1 }[quality] ?? 1;
 const object = new THREE.Group(); object.name = 'village';
 const step = async (label, pct) => { onProgress(pct / 100, label); await new Promise(r => setTimeout(r, 0)); };
@@ -43,7 +43,7 @@ const terrain = terrainMat();
   set(g, new THREE.Float32BufferAttribute(fp, 3), new THREE.Float32BufferAttribute(fn, 3), new THREE.Float32BufferAttribute(ff, 1)); g.setIndex(fi); const m = new THREE.Mesh(g, terrain); m.frustumCulled = false; object.add(m);
 }
 await step('Raising the hall', 34);
-const village = buildVillage(), pm = propMat(painted), strands = { p: [], d: [], q: [] }, props = []; let off = 0; const giAll = bake ? unb(bake.GI) : null, SR = rng(6);
+const village = buildVillage(), pm = propMat(), strands = { p: [], d: [], q: [] }, props = []; let off = 0; const giAll = bake ? unb(bake.GI) : null, SR = rng(6);
 for (const { name, k } of village) {
   const g = k.geometry(), n = k.p.length / 3; g.setAttribute('gi', new THREE.BufferAttribute(giAll && giAll.length >= (off + n) * 3 ? giAll.slice(off * 3, (off + n) * 3) : new Uint8Array(n * 3).fill(150), 3, true)); off += n;
   const m = new THREE.Mesh(g, pm); m.name = name; g.computeBoundingSphere(); object.add(m); props.push(m);
@@ -79,8 +79,8 @@ function layGrass(c) {
     for (let i = used; i < L.pool.length; i++) L.pool[i].visible = false; } }
 { // flowers in drifts
   const p = [], uv = [], ix = []; p.push(-0.012, 0, 0, 0.012, 0, 0, 0, 1, 0); uv.push(0, 0, 0, 0, 0, 0); ix.push(0, 1, 2); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283, b = p.length / 3; for (const [q, r, y] of [[0, 0.015, 0], [-0.42, 0.085, 0.022], [0, 0.115, 0.012], [0.42, 0.085, 0.022]]) { p.push(Math.cos(a + q) * r, y, Math.sin(a + q) * r); uv.push(0.7, 0); } ix.push(b, b + 1, b + 2, b, b + 2, b + 3); } { const b = p.length / 3; for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; p.push(Math.cos(a) * 0.034, 0.02, Math.sin(a) * 0.034); uv.push(1, 0); } p.push(0, 0.04, 0); uv.push(1, 0); for (let i = 0; i < 6; i++) ix.push(b + i, b + (i + 1) % 6, b + 6); }
-  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); const R = rng(3), a = [], b = [], pal = [[.74, .69, .58], [.74, .69, .58], [.46, .06, .04], [.12, .17, .42], [.62, .40, .08], [.32, .15, .30]];
-  for (let i = 0; i < 90000 && a.length < 4 * 3600 * QK; i++) { const x = (R() * 2 - 1) * 130, z = (R() * 2 - 1) * 125, n = noise(x * 0.075 + 30, z * 0.075), c = noise(x * 0.05 + 90, z * 0.05 + 8); if (n < 0.6 + R() * 0.14) continue; const k = (Math.floor((z + 200) * 2) * CN + Math.floor((x + 200) * 2)) * 4, gh = ctrl[k + 2] / 255 * 1.3; if (gh < 0.13 || ctrl[k + 1] > 150 || H(x, z) < 0) continue; const col = pal[Math.floor(clamp(c * 1.5 - 0.25, 0, 0.999) * 6)]; a.push(x, H(x, z), z, gh * (0.85 + R() * 0.5) + 0.06); b.push(...col, R()); }
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); const R = rng(3), a = [], b = [], pal = [[1, .95, .84], [1, .95, .84], [.93, .16, .07], [.16, .26, .85], [1, .72, .1], [.75, .28, .62]];
+  for (let i = 0; i < 90000 && a.length < 4 * 8200 * QK; i++) { const x = (R() * 2 - 1) * 130, z = (R() * 2 - 1) * 125, n = noise(x * 0.075 + 30, z * 0.075), c = noise(x * 0.05 + 90, z * 0.05 + 8); if (n < 0.6 + R() * 0.14) continue; const k = (Math.floor((z + 200) * 2) * CN + Math.floor((x + 200) * 2)) * 4, gh = ctrl[k + 2] / 255 * 1.3; if (gh < 0.13 || ctrl[k + 1] > 150 || H(x, z) < 0) continue; const col = pal[Math.floor(clamp(c * 1.5 - 0.25, 0, 0.999) * 6)]; a.push(x, H(x, z), z, gh * (0.85 + R() * 0.5) + 0.06); b.push(...col, R()); }
   g.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(a), 4)); g.setAttribute('iC', new THREE.InstancedBufferAttribute(new Float32Array(b), 4)); const m = new THREE.Mesh(g, flowerMat()); m.frustumCulled = false; object.add(m); }
 
 // river, smoke, mist, drifting seeds, birds

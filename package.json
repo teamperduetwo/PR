@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "node --test \"tests/unit/*.test.js\"",
     "smoke": "vite build && node tests/smoke.mjs",
+    "arrival": "vite build && node tests/arrival.mjs",
     "look": "vite build && node tests/look.mjs"
   },
   "dependencies": {
