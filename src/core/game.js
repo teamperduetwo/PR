@@ -1,0 +1,227 @@
+import { profiles } from '../craft/camera/profiles.js';
+import { View } from '../render/view.js';
+import { createPiece, registry } from '../pieces/registry.js';
+import { VillageStage } from '../stages/village.js';
+import { AssetStore } from './assets.js';
+import { Audio } from './audio.js';
+import { createEnvironment } from './env.js';
+import { Input } from './input.js';
+import { Progress } from './progress.js';
+import { ResolutionGovernor } from '../render/quality.js';
+import { storeSave } from '../services/save.js';
+
+const MAX_STEP = 1 / 15;
+const FADE_SECONDS = 0.6;
+
+/**
+ * The order of the opening: title, cinematic, loading screen, village.
+ * The village loads while the cinematic plays, and the loading screen covers what is left.
+ *
+ * Address options: ?skip goes straight to the village, ?standin=... uses stand-ins,
+ * ?manual stops the clock so that game.step(seconds) moves it, ?debug shows frame details.
+ */
+export class Game {
+  constructor({ canvas, uiRoot, save, options }) {
+    this.options = options;
+    this.uiRoot = uiRoot;
+    this.save = save;
+    this.view = new View(canvas);
+    this.view.setQuality(save.settings.quality);
+    this.governor = new ResolutionGovernor();
+    this.input = new Input(canvas);
+    this.audio = new Audio(save.settings);
+    this.env = createEnvironment();
+    this.stage = null;
+    this.paused = false;
+    this.time = 0;
+    this.fade = 1;
+    this.fadeTarget = 1;
+    this.context = {
+      renderer: this.view.renderer,
+      store: new AssetStore(this.view.renderer),
+      env: this.env,
+      audio: this.audio,
+      quality: save.settings.quality,
+      root: uiRoot,
+      // Heavy setup calls this between steps, so the cinematic keeps moving while the village is built.
+      breathe: () => new Promise((resolve) => setTimeout(resolve)),
+    };
+    addEventListener('resize', () => this.view.resize());
+  }
+
+  async run() {
+    if (this.options.has('debug')) this.#showDebug();
+    if (!this.options.has('manual')) this.#startClock();
+
+    const ignore = () => {};
+    this.ui = await createPiece('ui', this.context, ignore);
+    this.ui.onSettings((settings) => this.#applySettings(settings));
+    this.input.onPress('Escape', () => this.#toggleMenu());
+
+    if (this.options.has('skip')) {
+      await this.#enterVillage(this.#loadVillage(new Progress()));
+      return;
+    }
+
+    const cinematic = await createPiece('cinematic', this.context, ignore);
+    this.setStage(cinematic, profiles.cinematic);
+    this.fadeTarget = 0;
+    await this.ui.title();
+    this.audio.unlock();
+
+    const progress = new Progress();
+    const village = this.#loadVillage(progress);
+    village.catch(ignore); // reported when it is awaited below
+    await this.#playCinematic(cinematic);
+
+    const loading = await createPiece('loading', this.context, ignore);
+    await this.#fadeTo(1);
+    if (loading.scene) {
+      this.setStage(loading, profiles.loading);
+      this.fadeTarget = 0;
+    }
+    this.loading = loading;
+    this.progress = progress;
+    await loading.show();
+    await this.#enterVillage(village);
+    cinematic.dispose();
+  }
+
+  /** The stage's own look is used as it is; `profile` is for pieces that only change parts of it. */
+  setStage(stage, profile) {
+    this.stage = stage;
+    this.look = profile ? { ...profile, ...stage.look } : stage.look;
+  }
+
+  /** Moves the game forward and draws one frame. */
+  step(dt) {
+    if (!this.paused) {
+      this.time += dt;
+      this.env.time.value = this.time;
+      this.stage?.update(dt, this.time);
+      this.fade += Math.sign(this.fadeTarget - this.fade)
+        * Math.min(Math.abs(this.fadeTarget - this.fade), dt / FADE_SECONDS);
+      this.loading?.setProgress(this.progress.value);
+      if (this.loading && this.stage !== this.loading) this.loading.update(dt, this.time);
+    }
+    if (this.stage) this.view.render(this.stage, this.look, this.time, this.fade);
+    this.onStep?.();
+  }
+
+  /** Resolves when a condition checked after each frame becomes true. */
+  #until(condition) {
+    return new Promise((resolve) => {
+      const previous = this.onStep;
+      this.onStep = () => {
+        previous?.();
+        if (!condition()) return;
+        this.onStep = previous;
+        resolve();
+      };
+    });
+  }
+
+  #fadeTo(value) {
+    this.fadeTarget = value;
+    return this.#until(() => this.fade === value);
+  }
+
+  async #playCinematic(cinematic) {
+    cinematic.play();
+    this.ui.showSkip(true);
+    const skip = () => cinematic.skip();
+    const stop = ['Space', 'Enter'].map((code) => this.input.onPress(code, skip));
+    this.ui.onSkip(skip);
+    await this.#until(() => cinematic.finished);
+    stop.forEach((off) => off());
+    this.ui.showSkip(false);
+  }
+
+  /** Loads the pieces of the village side by side and prepares them for drawing. */
+  async #loadVillage(progress) {
+    const names = ['village', 'hero', 'dragon'];
+    const setters = names.map((name) => progress.add(name, registry[name].weight));
+    const prepared = progress.add('prepare', 2);
+    const [world, hero, dragons] = await Promise.all(
+      names.map((name, i) => createPiece(name, this.context, setters[i])),
+    );
+    return { world, hero, dragons, prepared };
+  }
+
+  async #enterVillage(loadingPieces) {
+    const { prepared, ...pieces } = await loadingPieces;
+    const stage = await VillageStage.create({
+      ...pieces,
+      context: this.context,
+      look: profiles.village,
+      input: this.input,
+      ui: this.ui,
+      save: this.save,
+      onSave: () => storeSave(this.save),
+    });
+    prepared(0.3);
+    this.view.renderer.setRenderTarget(this.view.target); // shaders depend on where they draw
+    await this.view.renderer.compileAsync(stage.scene, stage.camera);
+    prepared(1);
+
+    if (this.loading) {
+      await this.#until(() => this.progress.value >= 1);
+      await this.loading.hide();
+      if (this.stage === this.loading) await this.#fadeTo(1);
+      this.loading.dispose();
+      this.loading = null;
+    }
+    this.setStage(stage);
+    this.village = stage;
+    this.governor.reset();
+    this.fadeTarget = 0;
+    this.ui.showHud(true);
+    stage.enter();
+  }
+
+  #toggleMenu() {
+    if (!this.village) return;
+    this.paused = !this.paused;
+    this.input.enabled = !this.paused;
+    this.ui.menu(this.paused ? {
+      settings: this.save.settings,
+      onClose: () => this.#toggleMenu(),
+    } : null);
+  }
+
+  #applySettings(settings) {
+    const { quality } = this.save.settings;
+    Object.assign(this.save.settings, settings);
+    this.audio.setLevel('music', this.save.settings.music);
+    this.audio.setLevel('effects', this.save.settings.effects);
+    if (quality !== this.save.settings.quality) {
+      this.governor = new ResolutionGovernor();
+      this.view.setScale(1);
+      this.view.setQuality(this.save.settings.quality);
+    }
+    storeSave(this.save);
+  }
+
+  #startClock() {
+    let last = performance.now();
+    this.view.renderer.setAnimationLoop((now) => {
+      const dt = Math.max(0, (now - last) / 1000);
+      last = now;
+      if (this.governor.frame(dt)) this.view.setScale(this.governor.scale);
+      this.frameTime = dt;
+      this.step(Math.min(dt, MAX_STEP));
+    });
+  }
+
+  #showDebug() {
+    const panel = document.createElement('pre');
+    panel.style.cssText = 'position:fixed;right:8px;bottom:8px;margin:0;padding:6px 10px;background:#000a;color:#fff;font:12px/1.4 monospace;z-index:10';
+    document.body.append(panel);
+    setInterval(() => {
+      const { render, memory } = this.view.renderer.info;
+      panel.textContent = `${(1 / (this.frameTime || 1)).toFixed(0)} fps, scale ${this.view.scale.toFixed(2)}
+${render.calls} draws, ${(render.triangles / 1e6).toFixed(2)}M triangles
+${memory.textures} textures, ${memory.geometries} meshes`;
+    }, 500);
+  }
+}

@@ -1,0 +1,65 @@
+# Shared conventions, v2
+
+One three.js browser game, for desktop. These rules exist so that separately made
+pieces drop into one page. They do not change how any piece looks.
+
+## Space
+- 1 unit = 1 metre. Right-handed, Y up (three.js and glTF default).
+- Models face +Z at rotation 0. Origin on the ground, centred between the feet.
+- Hero is 1.6 m tall. The Marigale is sized next to that; its own thread decides.
+- World: +X east, -Z north, sea or river level at its true height, village centre near (0, 0).
+- Heading is radians about +Y; 0 looks along +Z.
+
+## Engine
+- three 0.180.0, `WebGLRenderer` (WebGL2), plain ES modules, bundled by Vite.
+  Import from `three` and `three/addons/...`. No CDN links, no other 3D library.
+- The game owns the renderer, canvas, main loop, clock, resize, input and post chain.
+  A piece never creates a renderer, calls requestAnimationFrame, or listens for resize.
+- Seconds everywhere. No work per frame that allocates.
+
+## Colour and light
+- Linear workflow, sRGB output. Colour textures are sRGB; normal, roughness, AO and masks are linear.
+- Tone mapping happens once, at the end, in the game. Custom shaders output scene-linear
+  colour: in the last lines of a ShaderMaterial include `<tonemapping_fragment>` and
+  `<colorspace_fragment>`, never a hand-written curve.
+- One sun, one sky, one fog, all owned by the Light team (`src/craft/light/`). Other pieces add no
+  directional or hemisphere light, no `scene.fog` and no sky. They read `ctx.env`: `sunDirection`
+  (towards the sun), `sunColor`, `skyColor`, `groundColor`, `fogColor`, `fogDensity`, `time` ({value}).
+- One wind: `ctx.env.wind` (Vector2, x and z, metres a second). Grass, trees, cloth and hair all use it.
+  The World team sets its strength and gusts. The Motion team only reads it.
+
+## A piece
+Lives in `src/pieces/<name>/`, with binary files in `public/assets/<name>/`:
+
+    export async function create(ctx) { return piece }
+
+    ctx   = { renderer, assets, env, quality: 'low'|'medium'|'high', onProgress }
+    piece = { object, update(dt, t), dispose() }   // plus the piece's own calls, below
+
+Load files through `ctx.assets` (`gltf(path)`, `texture(path, {srgb})`, `json`, `binary`),
+so that loading progress is counted and files are shared.
+
+| piece       | extra calls the game uses |
+|-------------|---------------------------|
+| `hero`      | `setMotion({speed, turning, grounded})`, `play(clip)`, `setSlot(slot, id)` |
+| `dragon`    | `create(ctx)` returns `{ spawn(options) }`; each spawn has `object`, `setMotion({speed, flying})`, `play(clip)`, `update` |
+| `village`   | `heightAt(x, z)`, `collide(position, radius)` (pushes position out of things), `spawn {position, heading}`, `anchors` (named places, such as `dragon`) |
+| `cinematic` | `scene`, `camera`, `play()`, `update`, `finished`, `skip()`; dragons come from a factory it is given |
+| `loading`   | `show()`, `setProgress(0..1)`, `hide()` (promise); progress is real loading |
+| `ui`        | `tokens.css`, component CSS and functions that build elements; everything under one root element |
+
+Clip names: `idle`, `walk`, `run`, `fly`, `glide`, `happy`; extras are welcome.
+
+## Files and budgets
+- Models: `.glb`, meshopt compressed if it helps. Textures: WebP, 2048 at most, inside the GLB or beside it.
+- Total for the first playable: about 25 MB downloaded, and the cinematic must start after at most 5 MB.
+- Target: 60 fps at 1080p on an ordinary laptop with integrated graphics. As a guide: hero 30k triangles,
+  dragon 25k with a far version of 5k or less, whole village view 1.5M and 300 draw calls.
+- The site is on GitHub Pages: 1 GB at most, and about 100 GB of traffic a month, which is why download size matters.
+- Everything has a source: keep the scripts that make baked files, under `tools/<name>/`.
+- Fonts and any third-party file need a licence that allows a commercial game. List them in `CREDITS.md`.
+
+## Originality
+World, characters, dragons, names, art, interface and music are our own. Films, shows and games
+that come up as inspiration are for genre and mood only. The repository is public: never commit
+reference pictures, passwords or keys. If a piece looks too close to a known work, say so before merging it.

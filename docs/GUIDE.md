@@ -1,0 +1,66 @@
+# Working on the game
+
+An original dragon-raising game for desktop browsers, for players of 13 and up. How it looks is
+its main selling point. Read [CONVENTIONS.md](CONVENTIONS.md) for scale, colour, light and budgets.
+
+    npm install
+    npm run dev                       # play it locally
+    npm test                          # rules and movement
+    npm run build && npm run smoke    # plays the opening in a real browser, saves pictures
+
+Useful addresses: `?skip` (straight to the village), `?debug` (frame rate, draw calls),
+`?standin=village,hero` or `?standin=all` (simple stand-ins), `?craft=light,world` (only those teams'
+work), `?manual` (the clock stops; `game.step(0.1)` in the console moves it).
+
+## Where things live
+
+| folder | what | who changes it |
+|---|---|---|
+| `src/pieces/<name>/` | hero, dragon, village, cinematic, loading, ui. `registry.js` picks the version | the thread that made the piece |
+| `src/craft/<team>/` | one folder for each craft team | that team only |
+| `src/stages/` | one file for each place or mode the player can be in | the game thread |
+| `src/play/` | movement and behaviour shared by stages | the game thread |
+| `src/render/` | drawing, bloom, quality levels, automatic resolution | Optimization |
+| `src/services/` | saves now; accounts, matches and purchases later | the game thread |
+| `src/core/` | start-up, loading, input, sound, the shared environment | the game thread |
+| `public/assets/<name>/` | binary files of a piece or team | same as its code |
+| `tools/<name>/` | scripts that bake those files | same as its code |
+
+## Craft teams
+
+| team | words | owns |
+|---|---|---|
+| Form | silhouette, proportion, sculpting | `src/craft/form/`, meshes made by `tools/hero`, `tools/dragon`, `tools/village` |
+| Surface | textures, materials, shaders | `src/craft/surface/`, `public/assets/surface/` |
+| Light | lighting, shadows, atmosphere | `src/craft/light/`: sun, sky, fog, shadows, `ctx.env` values |
+| World | terrain, foliage, water | `src/craft/world/`, wind in `ctx.env.wind` |
+| Motion | rigging, animation, simulation | `src/craft/motion/`, clips and moving cloth or hair |
+| Camera | composition, cinematography, color grading | `src/craft/camera/`: follow camera, shots, `profiles.js` (tone mapping, bloom, grade) |
+| Optimization | optimization | `src/render/`, `tools/measure/`, budgets |
+
+**How a team plugs in.** `src/craft/<team>/index.js` exports `apply(stage)`. The game calls it once
+for each stage, when the pieces are already in the scene. It gets the scene, camera, environment,
+quality level and pieces (see `src/craft/index.js`), and may return `{ update, dispose }`. You never
+need to edit another team's folder or the game's start-up code. Find things by mesh and material
+name, and keep names stable, because other teams look them up.
+
+If you need a change in a folder you don't own, ask that owner in the thread, or make it in a
+separate small pull request.
+
+**Work order.** Branch from `main`, keep a pull request to one subject, and merge often. Before
+you open it, run the checks above and look at the pictures in `tests/output/`. Put before and after
+pictures and the `?debug` numbers in the description when the look or speed changes.
+
+## Built for the whole game
+
+The village is the first stage. The open world, homestead, battle board and ranked play are further
+stages: a stage has `scene`, `camera`, `look` and `update(dt, t)`, and `Game.setStage` shows it.
+
+- Battle rules must not touch three.js or the clock: input in, result out, with a seeded random
+  number, so that the same battle can run in the browser and on a server.
+- Anything saved, bought or matched goes through `src/services/`. Those calls are async, because
+  GitHub Pages has no server and a separate service will take over. The browser's copy can be
+  edited by the player, so nothing competitive or paid may trust it.
+- Coins buy cosmetics and the dragon pass. Nothing that is sold may change a battle.
+- GitHub Pages does not allow sites mainly for selling things or that take payments, so the game
+  needs another host before it sells anything. The build is plain files and moves as it is.
