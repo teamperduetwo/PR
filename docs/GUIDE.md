@@ -52,6 +52,10 @@ separate small pull request.
 you open it, run the checks above and look at the pictures in `tests/output/`. Put before and after
 pictures and the `?debug` numbers in the description when the look or speed changes.
 
+**Merging.** Pull requests that the project's own threads open are merged without a review, once the
+build passes and the author has looked at the pictures. Each merge to `main` publishes the site, so
+`main` must always be playable. Pull requests from outside need elijah's approval.
+
 ## Built for the whole game
 
 The village is the first stage. The open world, homestead, battle board and ranked play are further
