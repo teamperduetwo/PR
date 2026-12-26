@@ -24,12 +24,13 @@ const vec3 SUN = ${g3(SUN)}; const vec3 SKYT = ${g3(SKY_TOP)}; const vec3 SKYL =
 float sat(float x){ return clamp(x,0.,1.); }
 float cloudShade(vec3 p){ vec2 q = (p.xz + uSun.xz/uSun.y*-p.y)*.00115 + vec2(uTime*.0016, uTime*.0005); float n = textureLod(uNoise, q, 0.).g*.7 + textureLod(uNoise, q*2.3+.3, 0.).g*.3; return mix(.42, 1., smoothstep(.36,.5,n)); }
 ${movingShadowGLSL}
+// Smooth weights over exact texels: a soft edge that never shows the map's squares. soft is the width in texels.
 float sunMapAt(vec3 p, float soft){
   vec3 c = (uShadowM*vec4(p,1.)).xyz; float s = 0.;
   if(all(greaterThan(c,vec3(.002))) && all(lessThan(c,vec3(.998)))){
-    float a0 = fract(sin(dot(floor(p.xz*37.),vec2(12.99,78.23)))*43758.5)*0.;
-    for(int i=0;i<9;i++){ float r = sqrt((float(i)+.5)/9.), a = float(i)*2.39996+a0; s += step(c.z-.0011, texture2D(uShadow, c.xy+vec2(cos(a),sin(a))*r*soft/4096.).r); }
-    return s/9.;
+    int H = soft > 3. ? 3 : 2; vec2 st = c.xy*4096.-.5, f = fract(st); ivec2 o = ivec2(floor(st)); float w = 0., inv = 1./float(H);
+    for(int y=1-H;y<=H;y++) for(int x=1-H;x<=H;x++){ vec2 d = (vec2(x,y)-f)*inv; d = 1.-d*d; d *= d; float k = d.x*d.y; w += k; s += k*step(c.z-.0011, texelFetch(uShadow,o+ivec2(x,y),0).r); }
+    return s/w;
   }
   c = (uShadowFarM*vec4(p,1.)).xyz; if(any(lessThan(c,vec3(.002)))||any(greaterThan(c,vec3(.998)))) return 1.;
   for(int i=0;i<4;i++){ float a=float(i)*1.5708+.6; s += step(c.z-.0022, texture2D(uShadowFar, c.xy+vec2(cos(a),sin(a))*1.1/2048.).r); } return s/4.;
