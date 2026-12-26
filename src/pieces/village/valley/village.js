@@ -1,7 +1,7 @@
 // The village as a self-contained world piece. It needs a renderer once, to draw its sun map, and the camera
 // position each frame, to lay grass around the viewer. It owns no loop, camera, input or post effects.
 import * as THREE from 'three';
-import { HALF, WATER, height, masks, trees, PLACES, HOUSES, BYRES, PENS, NESTS, riverDist, FENCES } from './world.js';
+import { HALF, WATER, height, masks, trees, PLACES, HOUSES, BYRES, PENS, NESTS, riverDist, FENCES, MOUND } from './world.js';
 import { rng, noise, lerp, clamp, smooth } from './noise.js';
 import { SUN_DIR, SUN, SKY_TOP } from './palette.js';
 import { buildVillage } from './models.js';
@@ -9,7 +9,10 @@ import { makeSpecies, leafTexture } from './flora.js';
 import { U, noiseTexture, propMat, terrainMat, treeMat, strandMat, grassMat, flowerMat, skyMat, waterMat, material } from './shading.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-export async function create({ renderer, onProgress = () => {} }) {
+// bake: optional { gi, ao } as ArrayBuffers (assets/gi.bin and ao.bin); without it the text copy in bake.js is loaded.
+// quality: 'low' | 'medium' | 'high' changes how much grass and how many trees are drawn.
+export async function create({ renderer, onProgress = () => {}, bake: baked = null, quality = 'high' }) {
+const QK = { low: 0.45, medium: 0.72, high: 1 }[quality] ?? 1;
 const object = new THREE.Group(); object.name = 'village';
 const step = async (label, pct) => { onProgress(pct / 100, label); await new Promise(r => setTimeout(r, 0)); };
 await step('Shaping the land', 6);
@@ -25,8 +28,9 @@ const CN = 800, ctrl = new Uint8Array(CN * CN * 4);
 for (let j = 0; j < CN; j++) for (let i = 0; i < CN; i++) { const x = (i + 0.5) / 2 - 200, z = (j + 0.5) / 2 - 200, m = masks(x, z, H(x, z)), k = (j * CN + i) * 4; ctrl[k] = clamp(m.pd / 8 + 0.25) * 255; ctrl[k + 1] = m.gold * 255; ctrl[k + 2] = clamp(m.g / 1.3) * 255; ctrl[k + 3] = m.dirt * 255; }
 const tex = (d, w, h, f) => { const t = new THREE.DataTexture(d, w, h, f); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
 U.uCtrl.value = tex(ctrl, CN, CN, THREE.RGBAFormat);
-let bake = null; try { bake = await import('./bake.js'); } catch (e) { console.warn('no baked light', e); }
-const unb = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const bakeN = b => Math.round(Math.sqrt(b.byteLength));
+let bake = baked ? { AO_N: bakeN(baked.ao), AO: baked.ao, GI: baked.gi } : null; if (!bake) try { bake = await import('./bake.js'); } catch (e) { console.warn('no baked light', e); }
+const unb = s => typeof s !== 'string' ? new Uint8Array(s) : Uint8Array.from(atob(s), c => c.charCodeAt(0));
 { const N = bake ? bake.AO_N : 1; U.uCtrl2.value = tex(bake ? unb(bake.AO) : new Uint8Array([255]), N, N, THREE.RedFormat); }
 
 const terrain = terrainMat();
@@ -35,7 +39,7 @@ const terrain = terrainMat();
   // split in tiles so off-screen ground is skipped
   const set = (g, p, n, f) => { g.setAttribute('position', p); g.setAttribute('normal', n); g.setAttribute('far', f); }; const P = new THREE.Float32BufferAttribute(p, 3), Nn = new THREE.Float32BufferAttribute(n, 3), F = new THREE.Float32BufferAttribute(f, 1);
   for (let a = 0; a < 400; a += 50) for (let b = 0; b < 400; b += 50) { const t = new THREE.BufferGeometry(), id = []; for (let j = b; j < b + 50; j++) for (let i = a; i < a + 50; i++) { const k = j * NH + i; id.push(k, k + NH, k + 1, k + 1, k + NH, k + NH + 1); } set(t, P, Nn, F); t.setIndex(id); t.boundingSphere = new THREE.Sphere(V(a - 175, H(a - 175, b - 175), b - 175), 45); object.add(new THREE.Mesh(t, terrain)); }
-  const rs = []; for (let r = 188; r < 2600; r *= 1.035) rs.push(r); const A = 300, fp = [], fn = [], ff = [], fi = []; rs.forEach((r, j) => { for (let i = 0; i <= A; i++) { const a = i / A * 6.28319, x = Math.cos(a) * r, z = Math.sin(a) * r, inside = Math.max(Math.abs(x), Math.abs(z)) < 199; fp.push(x, height(x, z) - (inside ? 1.2 : 0.12), z); const e = r * 0.012, w = V(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)).normalize(); fn.push(w.x, w.y, w.z); ff.push(1); if (j && i) { const c = j * (A + 1) + i, d = c - A - 1; fi.push(d - 1, d, c - 1, d, c, c - 1); } } });
+  const rs = []; for (let r = 188; r < 2600; r *= 1.035) rs.push(r); const A = 420, fp = [], fn = [], ff = [], fi = []; rs.forEach((r, j) => { for (let i = 0; i <= A; i++) { const a = i / A * 6.28319, x = Math.cos(a) * r, z = Math.sin(a) * r, inside = Math.max(Math.abs(x), Math.abs(z)) < 190; fp.push(x, height(x, z) - (inside ? 1.2 : 0.12), z); const e = r * 0.012, w = V(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)).normalize(); fn.push(w.x, w.y, w.z); ff.push(1); if (j && i) { const c = j * (A + 1) + i, d = c - A - 1; fi.push(d - 1, d, c - 1, d, c, c - 1); } } });
   set(g, new THREE.Float32BufferAttribute(fp, 3), new THREE.Float32BufferAttribute(fn, 3), new THREE.Float32BufferAttribute(ff, 1)); g.setIndex(fi); const m = new THREE.Mesh(g, terrain); m.frustumCulled = false; object.add(m);
 }
 await step('Raising the hall', 34);
@@ -47,7 +51,7 @@ for (const { name, k } of village) {
 }
 if (giAll && giAll.length !== off * 3) console.warn('baked light is out of date: run tools/bake.mjs', giAll.length / 3, off);
 const bladeGeo = (rows) => { const p = [], ix = []; for (let i = 0; i < rows; i++) { const t = i / rows; p.push(-0.5, t, 0, 0.5, t, 0); } p.push(0, 1, 0); for (let i = 0; i < rows - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); const l = (rows - 1) * 2; ix.push(l, l + 1, l + 2); const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); return g; };
-{ const g = bladeGeo(3); for (const [n, a, s] of [['iP', strands.p, 3], ['iD', strands.d, 3], ['iQ', strands.q, 4]]) g.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(a), s)); const m = new THREE.Mesh(g, strandMat()); m.frustumCulled = false; object.add(m); }
+{ const g = bladeGeo(2); for (const [n, a, s] of [['iP', strands.p, 3], ['iD', strands.d, 3], ['iQ', strands.q, 4]]) g.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(a), s)); const m = new THREE.Mesh(g, strandMat()); m.frustumCulled = false; object.add(m); }
 
 await step('Growing the woods', 56);
 const T = trees(), sp = makeSpecies(), leaf = leafTexture(), berry = leafTexture(true), casters = [];
@@ -57,13 +61,13 @@ const cellOf = t => Math.floor((Math.atan2(t.z, t.x) + 3.1416) / 6.2832 * 10) % 
 for (let k = 0; k < 4; k++) for (let v = 0; v < 3; v++) {
   const all = T.near.filter(t => t.k === k && t.v === v), geoN = sp.near[k][v].geometry(), geoM = sp.mid[k] && sp.mid[k][v].geometry();
   const by = (l, g) => { const m = new Map(); l.forEach(t => { const c = cellOf(t); (m.get(c) || m.set(c, []).get(c)).push(t); }); m.forEach(q => inst(g, q, tm[k], td)); };
-  const close = t => !geoM || Math.hypot(t.x, t.z) < 88 || Math.hypot(t.x - 12, t.z - 106) < 40; by(all.filter(close), geoN); by(all.filter(t => !close(t)), geoM);
+  const close = t => !geoM || QK === 1 && (Math.hypot(t.x, t.z) < 88 || Math.hypot(t.x - 12, t.z - 106) < 40); by(all.filter(close), geoN); by(all.filter(t => !close(t)), geoM);
 }
-for (let k = 0; k < 2; k++) { const g = sp.far[k][0].geometry(), m = new Map(); T.far.filter(t => t.k === k).forEach(t => { const c = Math.floor((Math.atan2(t.z, t.x) + 3.1416) / 6.2832 * 14) % 14; (m.get(c) || m.set(c, []).get(c)).push(t); }); m.forEach(q => inst(g, q, tm[k], td)); }
+for (let k = 0; k < 2; k++) for (const [d0, d1, q] of [[0, 430, 0], [430, 9e9, 1]]) { const g = sp.far[k][q].geometry(), m = new Map(); T.far.filter((t, i) => (QK === 1 || i % 20 < QK * 20) && t.k === k && Math.hypot(t.x, t.z) >= d0 && Math.hypot(t.x, t.z) < d1).forEach(t => { const c = Math.floor((Math.atan2(t.z, t.x) + 3.1416) / 6.2832 * 14) % 14; (m.get(c) || m.set(c, []).get(c)).push(t); }); m.forEach(q => inst(g, q, tm[k], td)); }
 { const m = new THREE.Mesh(sp.rowan.geometry(), treeMat(berry, { kind: 4, inst: false })); m.position.set(0, H(0, 0) - 0.15, 0); m.updateMatrixWorld(); object.add(m); casters.push([m, treeMat(berry, { kind: 4, depth: true, inst: false })]); }
 
 await step('Sowing grass and barley', 76);
-const LODS = [{ s: 9, n: 2500, r0: -9, r1: 30, rows: 3 }, { s: 18, n: 3000, r0: 26, r1: 86, rows: 2 }, { s: 36, n: 2900, r0: 78, r1: 215, rows: 1 }];
+const LODS = [{ s: 9, n: 3400 * QK | 0, r0: -9, r1: 28, rows: 4 }, { s: 18, n: 3000 * QK | 0, r0: 24, r1: 86, rows: 2 }, { s: 36, n: 2900 * QK | 0, r0: 78, r1: 215, rows: 1 }];
 LODS.forEach((L, l) => { const g = bladeGeo(L.rows), R = rng(20 + l), a = new Float32Array(L.n * 4); for (let i = 0; i < L.n; i++) { let x = R(), z = R(); if (l === 0) { const c = Math.floor(R() * 260), q = rng(c + 5), cx = q(), cz = q(); x = ((cx + (R() - 0.5) * 0.09) % 1 + 1) % 1; z = ((cz + (R() - 0.5) * 0.09) % 1 + 1) % 1; if (i % 3 === 0) { x = R(); z = R(); } } a[i * 4] = x * L.s; a[i * 4 + 1] = z * L.s; a[i * 4 + 2] = R(); a[i * 4 + 3] = R(); }
   g.setAttribute('iR', new THREE.InstancedBufferAttribute(a, 4)); g.boundingSphere = new THREE.Sphere(V(L.s / 2, 0.5, L.s / 2), L.s * 0.72 + 1.5); L.m = grassMat(l); L.m.uniforms.uRange.value.set(L.r0, L.r1); L.g = g; L.pool = [];
   // skip tiles without any grass
@@ -76,7 +80,7 @@ function layGrass(c) {
 { // flowers in drifts
   const p = [], uv = [], ix = []; p.push(-0.012, 0, 0, 0.012, 0, 0, 0, 1, 0); uv.push(0, 0, 0, 0, 0, 0); ix.push(0, 1, 2); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283, b = p.length / 3; for (const [q, r, y] of [[0, 0.015, 0], [-0.42, 0.085, 0.022], [0, 0.115, 0.012], [0.42, 0.085, 0.022]]) { p.push(Math.cos(a + q) * r, y, Math.sin(a + q) * r); uv.push(0.7, 0); } ix.push(b, b + 1, b + 2, b, b + 2, b + 3); } { const b = p.length / 3; for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; p.push(Math.cos(a) * 0.034, 0.02, Math.sin(a) * 0.034); uv.push(1, 0); } p.push(0, 0.04, 0); uv.push(1, 0); for (let i = 0; i < 6; i++) ix.push(b + i, b + (i + 1) % 6, b + 6); }
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); const R = rng(3), a = [], b = [], pal = [[1, .95, .84], [1, .95, .84], [.93, .16, .07], [.16, .26, .85], [1, .72, .1], [.75, .28, .62]];
-  for (let i = 0; i < 90000 && a.length < 4 * 8200; i++) { const x = (R() * 2 - 1) * 130, z = (R() * 2 - 1) * 125, n = noise(x * 0.075 + 30, z * 0.075), c = noise(x * 0.05 + 90, z * 0.05 + 8); if (n < 0.6 + R() * 0.14) continue; const k = (Math.floor((z + 200) * 2) * CN + Math.floor((x + 200) * 2)) * 4, gh = ctrl[k + 2] / 255 * 1.3; if (gh < 0.13 || ctrl[k + 1] > 150 || H(x, z) < 0) continue; const col = pal[Math.floor(clamp(c * 1.5 - 0.25, 0, 0.999) * 6)]; a.push(x, H(x, z), z, gh * (0.85 + R() * 0.5) + 0.06); b.push(...col, R()); }
+  for (let i = 0; i < 90000 && a.length < 4 * 8200 * QK; i++) { const x = (R() * 2 - 1) * 130, z = (R() * 2 - 1) * 125, n = noise(x * 0.075 + 30, z * 0.075), c = noise(x * 0.05 + 90, z * 0.05 + 8); if (n < 0.6 + R() * 0.14) continue; const k = (Math.floor((z + 200) * 2) * CN + Math.floor((x + 200) * 2)) * 4, gh = ctrl[k + 2] / 255 * 1.3; if (gh < 0.13 || ctrl[k + 1] > 150 || H(x, z) < 0) continue; const col = pal[Math.floor(clamp(c * 1.5 - 0.25, 0, 0.999) * 6)]; a.push(x, H(x, z), z, gh * (0.85 + R() * 0.5) + 0.06); b.push(...col, R()); }
   g.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(a), 4)); g.setAttribute('iC', new THREE.InstancedBufferAttribute(new Float32Array(b), 4)); const m = new THREE.Mesh(g, flowerMat()); m.frustumCulled = false; object.add(m); }
 
 // sky, river, smoke, mist, drifting seeds, birds
@@ -92,12 +96,16 @@ const sprites = (list, vs, fs, order) => { const g = new THREE.InstancedBufferGe
   const R = rng(9), L = []; for (let i = 0; i < 400 && L.length < 4 * 80; i++) { const x = -180 + R() * 400, z = -190 + R() * 190, rd = riverDist(x, z); if (rd < 24 || z < -106 || x < -122) if (Math.hypot(x, z) > 85) L.push(x, height(x, z) + 1.6, z, R()); }
   sprites(L, `attribute vec4 iP; varying vec2 vU; varying vec3 vP; varying float vA,vK; void main(){ vec3 c=iP.xyz; c.x+=sin(uTime*.05+iP.w*20.)*5.; vec4 v=viewMatrix*vec4(c,1.); v.xy+=position.xy*vec2(26.,5.5)*(.7+iP.w*.6); vU=position.xy; vP=c; vK=iP.w*9.; vA=smoothstep(30.,95.,-v.z); gl_Position=projectionMatrix*v; }`, puffTex + `varying vec2 vU; varying vec3 vP; varying float vA,vK; void main(){ if(uClay>.5) discard; vec3 V=normalize(vP-cameraPosition); float a=puff(vU,vK)*vA*.20; gl_FragColor=vec4(hazeColor(V)*1.04,a); }`, 5);
 }
+{ // warm breath over the curled rise in the wheat
+  const R = rng(31), L = []; for (let i = 0; i < 26; i++) { const a = 0.5 + R() * 4.7, x = MOUND.x + Math.cos(a) * 5, z = MOUND.z + Math.sin(a) * 4.4; L.push(x, height(x, z) + 0.6, z, i / 26); }
+  sprites(L, `attribute vec4 iP; varying vec2 vU; varying vec3 vP; varying float vA,vK; void main(){ float t=fract(iP.w+uTime*.035); vec3 c=iP.xyz+vec3(2.2*t*t+sin(t*7.+iP.x)*.4,3.8*t,.8*t*t); vec4 v=viewMatrix*vec4(c,1.); v.xy+=position.xy*vec2(.55+1.5*t,.6+1.5*t); vU=position.xy; vP=c; vK=iP.w*8.; float breath=.72+.28*sin(uTime*.9); vA=smoothstep(0.,.2,t)*pow(1.-t,1.2)*breath*smoothstep(2.,9.,-v.z); gl_Position=projectionMatrix*v; }`, puffTex + `varying vec2 vU; varying vec3 vP; varying float vA,vK; void main(){ if(uClay>.5) discard; float a=puff(vU,vK)*vA*.52; gl_FragColor=vec4(haze(vec3(1.55,1.12,.66),vP),a); }`, 5);
+}
 { // seeds and pollen catch the sun
   const R = rng(12), L = []; for (let i = 0; i < 420; i++) L.push(R() * 60, R() * 14, R() * 60, R()); sprites(L, `attribute vec4 iP; varying vec2 vU; varying float vA; void main(){ vec3 q=iP.xyz+vec3(uTime*(1.1+iP.w),sin(uTime*.6+iP.w*30.)*.8,uTime*.45); vec3 c=mod(q-cameraPosition,vec3(60.,14.,60.))-vec3(30.,5.,30.)+cameraPosition; float g=texture2D(uHeight,c.xz/400.+.5).r; vec4 v=viewMatrix*vec4(c,1.); float d=-v.z; v.xy+=position.xy*(.020+.022*iP.w); vU=position.xy; vec3 V=normalize(c-cameraPosition); vA=smoothstep(1.,4.,d)*smoothstep(30.,14.,d)*step(g+.2,c.y)*(.25+.75*pow(sat(dot(V,uSun)*.5+.5),2.)); gl_Position=projectionMatrix*v; }`, `varying vec2 vU; varying float vA; void main(){ float r=length(vU); gl_FragColor=vec4(vec3(1.6,1.3,.8),smoothstep(1.,.2,r)*vA*.75*(1.-uClay)); }`, 7);
 }
 { // light shafts lean out of the western woods
   const L = []; const R = rng(15); for (let i = 0; i < 13; i++) L.push(-101 + R() * 8, 0, -44 + i * 9 + R() * 6, R()); for (let i = 0; i < 9; i++) L.push(-34 + i * 9 + R() * 4, 0, -119 + R() * 5, R());
-  sprites(L, `attribute vec4 iP; varying vec2 vU; varying float vA; void main(){ vec3 b=vec3(iP.x,texture2D(uHeight,iP.xz/400.+.5).r-1.,iP.z), top=b+uSun*(30.+10.*iP.w)+vec3(0.); vec3 c=mix(b-uSun*vec3(1.,0.,1.)*6.,top,position.y*.5+.5); vec3 V=normalize(c-cameraPosition), s=normalize(cross(uSun,V)); c+=s*position.x*(1.5+2.6*iP.w); vU=position.xy; vA=pow(sat(dot(V,normalize(vec3(uSun.x,0.,uSun.z)))*.6+.4),1.5)*smoothstep(12.,45.,distance(b,cameraPosition)); gl_Position=projectionMatrix*viewMatrix*vec4(c,1.); }`, `varying vec2 vU; varying float vA; void main(){ float a=smoothstep(1.,.1,abs(vU.x))*smoothstep(-1.,-.55,vU.y)*smoothstep(1.,.1,vU.y)*vA*.17*(1.-uClay); gl_FragColor=vec4(1.25,.98,.58,a); }`, 8);
+  sprites(L, `attribute vec4 iP; varying vec2 vU; varying float vA; void main(){ vec3 b=vec3(iP.x,texture2D(uHeight,iP.xz/400.+.5).r-1.,iP.z), top=b+uSun*(30.+10.*iP.w)+vec3(0.); vec3 c=mix(b-uSun*vec3(1.,0.,1.)*6.,top,position.y*.5+.5); vec3 V=normalize(c-cameraPosition), s=normalize(cross(uSun,V)); c+=s*position.x*(1.5+2.6*iP.w); vU=position.xy; vA=pow(sat(dot(V,normalize(vec3(uSun.x,0.,uSun.z)))*.6+.4),1.5)*smoothstep(12.,45.,distance(b,cameraPosition)); gl_Position=projectionMatrix*viewMatrix*vec4(c,1.); }`, `varying vec2 vU; varying float vA; void main(){ float a=smoothstep(1.,.1,abs(vU.x))*smoothstep(-1.,-.55,vU.y)*smoothstep(1.,.1,vU.y)*vA*.11*(1.-uClay); gl_FragColor=vec4(1.25,.98,.58,a); }`, 8);
 }
 { // a few birds, very small, for scale
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -.35, 0, 0, .4, -.55, 0, .05, .55, 0, .05, -1.25, 0, .25, 1.25, 0, .25], 3)); g.setIndex([0, 2, 1, 0, 1, 3, 2, 4, 1, 3, 1, 5]); const R = rng(2), a = []; for (let i = 0; i < 15; i++) a.push(R() * 26, R() * 9, R() * 22, R()); g.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(a), 4)); const m = new THREE.Mesh(g, material({ side: THREE.DoubleSide, vs: `attribute vec4 iP; varying vec3 vP; void main(){ float t=uTime*.055+iP.w*.12; vec3 c=vec3(cos(t)*88.+8.,64.+sin(uTime*.3+iP.w*9.)*2.,sin(t)*70.-30.)+iP.xyz; float f=sin(uTime*(6.+iP.w*2.)+iP.w*40.)*sat(sin(uTime*.5+iP.w*12.)*2.+1.2); vec3 p=position*.5; p.y+=abs(position.x)*f*.42; vec3 F=normalize(vec3(-sin(t),0.,cos(t))), S=vec3(F.z,0.,-F.x); c+=S*p.x+F*-p.z+vec3(0.,p.y,0.); vP=c; gl_Position=projectionMatrix*viewMatrix*vec4(c,1.); }`, fs: `varying vec3 vP; void main(){ gl_FragColor=vec4(haze(vec3(.10,.08,.10),vP),1.); }` })); m.frustumCulled = false; object.add(m); }
@@ -111,7 +119,7 @@ function sunMap(size, half, cx, cz, uniT, uniM, only) {
   const old = [U.uShadow.value, U.uShadowFar.value]; U.uShadow.value = U.uShadowFar.value = blank; renderer.setRenderTarget(rt); renderer.clear(); renderer.render(S, c); renderer.setRenderTarget(null); [U.uShadow.value, U.uShadowFar.value] = old;
   U[uniT].value = rt.depthTexture; U[uniM].value = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(pv);
 }
-const blank = tex(new Uint8Array([255, 255, 255, 255]), 1, 1, THREE.RGBAFormat); U.uShadow.value = U.uShadowFar.value = blank;
+const blank = tex(new Uint8Array([255, 255, 255, 255]), 1, 1, THREE.RGBAFormat); U.uShadow.value = U.uShadowFar.value = blank; U.uCast.value ??= blank;
 sunMap(4096, 128, -4, -2, 'uShadow', 'uShadowM'); sunMap(2048, 330, 0, -40, 'uShadowFar', 'uShadowFarM', true);
 
 
@@ -131,10 +139,12 @@ const place = (x, z, heading = 0) => ({ position: V(x, H(x, z), z), heading });
 return {
   object, uniforms: U, heightAt: deck, collide, waterLevel: WATER,
   update(dt, t, eye) { U.uTime.value = t; layGrass(eye); },
+  // points: up to four { x, z, radius } where grass and wheat bend aside
+  setParting(points) { for (let i = 0; i < 4; i++) { const p = points[i]; U.uPart.value[i].set(p ? p.x : 0, p ? p.z : 0, p ? p.radius : 0); } },
   setGrassDensity(v) { U.uDense.value = v; },
   spawn: place(12.5, 101, Math.PI + 0.1),
   // heading 0 looks along +z
-  anchors: { dragon: place(-49, 11.5, 1.4), eggs: place(2.2, 11.4, Math.PI), hall: place(-14, -26, Math.PI), fields: place(23, 42, 1.6), shallows: place(53, 16, 1.57), clearing: place(15, -86, Math.PI), launch: place(-87, -60.7, 1.82), shelters: BYRES.map(b => place(b.x + Math.sin(b.r) * 5.5, b.z + Math.cos(b.r) * 5.5, b.r)) },
+  anchors: { dragon: place(-49, 11.5, 1.4), eggs: place(2.2, 11.4, Math.PI), hall: place(-14, -26, Math.PI), fields: place(23, 42, 1.6), shallows: place(53, 16, 1.57), mound: place(17.5, 78, 1.57), clearing: place(15, -86, Math.PI), launch: place(-87, -60.7, 1.82), shelters: BYRES.map(b => place(b.x + Math.sin(b.r) * 5.5, b.z + Math.cos(b.r) * 5.5, b.r)) },
   // plain data for anyone who wants their own collision code
   solids: { circles: solids, boxes: HOUSES.map(b => ({ x: b.x, z: b.z, rotationY: b.r, halfX: b.L / 2, halfZ: b.W / 2 })), walls },
   environment: { sunDirection: V(...SUN_DIR), sunColor: new THREE.Color(...SUN), skyColor: new THREE.Color(...SKY_TOP), groundColor: new THREE.Color(0.30, 0.33, 0.20), fogColor: new THREE.Color(0.80, 0.80, 0.70), fogDensity: 0.0008, wind: new THREE.Vector2(5.2, 1.9), time: U.uTime },

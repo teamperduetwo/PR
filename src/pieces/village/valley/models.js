@@ -276,7 +276,7 @@ export function buildVillage() {
     const strips = [[-15, -8.6, 0], [-7.0, -0.8, 1], [0.8, 7.0, 2], [8.6, 15, 0]];
     for (const [b0, b1, crop] of strips) {
       const rows = Math.round((b1 - b0) / 1.05), nv = rows * 6;
-      k.grid(nv, 48, (u, v) => { const b = lerp(b0, b1, u), a = lerp(-15, 15, v), [x, z] = w(a, b), e = Math.min(1, Math.min(u, 1 - u) * nv / 4) * Math.min(1, Math.min(v, 1 - v) * 24), ph = Math.cos(u * rows * TAU), n = noise(x * 1.7, z * 1.7), m = noise(x * 5, z * 5); return { p: [x, height(x, z) - 0.1 + e * (0.27 + 0.17 * -ph + 0.09 * (n - 0.5) + 0.06 * (m - .5)), z], c: mixc(mixc(C(0x4b2f22), C(0x9a6643), smooth(0.8, -1, ph) * 0.65 + 0.35 * n), C(0x6d8d35), 1 - e), g: [a, b] }; }, MAT.soil, { flip: true });
+      k.grid(nv, 48, (u, v) => { const b = lerp(b0, b1, u), a = lerp(-15, 15, v), [x, z] = w(a, b), e = Math.min(1, Math.min(u, 1 - u) * nv / 4) * Math.min(1, Math.min(v, 1 - v) * 24), ph = Math.cos(u * rows * TAU), n = noise(x * 1.7, z * 1.7), m = noise(x * 5, z * 5); return { p: [x, height(x, z) - 0.1 + e * (0.35 + 0.17 * -ph + 0.09 * (n - 0.5) + 0.06 * (m - .5)), z], c: mixc(mixc(C(0x4b2f22), C(0x9a6643), smooth(0.8, -1, ph) * 0.65 + 0.35 * n), C(0x6d8d35), 1 - e), g: [a, b] }; }, MAT.soil, { flip: true });
       for (let r = 0; r < rows; r++) for (let q = 0; q < 26; q++) { const a = -14 + q * 1.12 + (R() - 0.5) * 0.25, b = lerp(b0, b1, (r + 0.5) / rows), [x, z] = w(a, b), y = height(x, z) + 0.32; if (crop === 1 && R() < 0.94) cabbage(k, x, y, z, 0.3 + R() * 0.12); if (crop === 2) for (let i = 0; i < 16; i++) k.blade([x + (R() - 0.5) * 0.9, y - 0.05, z + (R() - 0.5) * 0.35], [(R() - 0.5) * 0.5, 1, (R() - 0.5) * 0.5], 0.4 + R() * 0.25, 0); }
     }
     railFence(k, FENCES[0]);
