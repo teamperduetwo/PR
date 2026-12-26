@@ -20,4 +20,6 @@ export const profiles = {
   cinematic: { ...base },
   loading: { ...base },
   village: { ...base, shadowTint: [0.97, 0.99, 1.05], highlightTint: [1.02, 1.0, 0.96] },
+  // Flat graphic shapes need clean color, a little glow on fire and a frame of shade.
+  battle: { ...base, exposure: 0.92, bloomStrength: 0.1, saturation: 1.0, contrast: 1.06, shadowTint: [0.95, 0.99, 1.04], highlightTint: [1.03, 1.0, 0.95], vignette: 0.3 },
 };

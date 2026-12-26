@@ -6,6 +6,7 @@ const fresh = () => ({
   settings: { quality: 'medium', music: 0.7, effects: 0.8 },
   goals: [],
   dragons: [],
+  ranked: { points: 0, matches: 0, best: 0 }, // practice only: real ranks need a server
 });
 
 /**
