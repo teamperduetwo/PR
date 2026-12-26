@@ -44,11 +44,11 @@ export async function create({ renderer, assets, quality, onProgress }) {
       toneMapping: 'film',
       exposure: 0.8,
       bloomThreshold: 1.5,
-      saturation: 1.1,
-      contrast: 1,
-      shadowTint: [0.96, 0.995, 1.06],
+      saturation: 1.02,
+      curve: 0.38,
+      shadowTint: [0.93, 0.99, 1.1],
       highlightTint: [1, 1, 1],
-      vignette: 0.2,
+      vignette: 0.34,
     },
     update(dt, t, { camera, walkers }) {
       // Wheat bends away from everyone who walks through it, and from the camera.

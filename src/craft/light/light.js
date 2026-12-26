@@ -4,7 +4,7 @@ import { CloudPanorama } from './clouds.js';
 import { cloneMood, mixMoods, moods } from './moods.js';
 import { PaintedWorldLight } from './painted.js';
 import { LightShafts } from './shafts.js';
-import { CHARACTERS_ONLY, SunCascades } from './shadows.js';
+import { CHARACTERS_ONLY, NEAR_SCENERY, SunCascades } from './shadows.js';
 import { Sky } from './sky.js';
 
 const UP = new Vector3(0, 1, 0);
@@ -22,11 +22,15 @@ export class WorldLight {
     this.group = new Group();
     this.group.name = 'light';
     const fixedSunMap = pieces?.world?.fixedSunMap;
-    this.sun = new SunCascades(quality, fixedSunMap ? CHARACTERS_ONLY[quality] : undefined);
+    // Scenery that casts for itself near the camera needs the world's fixed map only further out.
+    let casts = false;
+    pieces?.world?.object.traverse((part) => { casts ||= part.isMesh && part.castShadow; });
+    this.fixedUse = fixedSunMap ? (casts ? 2 : 1) : 0;
+    this.sun = new SunCascades(quality, [undefined, CHARACTERS_ONLY[quality], NEAR_SCENERY[quality]][this.fixedUse]);
     this.sky = new Sky(renderer, quality);
     this.clouds = new CloudPanorama(renderer, quality);
     this.group.add(this.sun, this.sky.dome, this.sky.probe);
-    this.painted = fixedSunMap ? new PaintedWorldLight(this.sun, fixedSunMap) : null;
+    this.painted = fixedSunMap ? new PaintedWorldLight(this.sun, fixedSunMap, this.fixedUse) : null;
     // Characters stand in the shade of trees and houses, so everything that casts also receives.
     for (const piece of [pieces?.hero, pieces?.dragon]) {
       piece?.object.traverse((part) => { if (part.isMesh && part.castShadow) part.receiveShadow = true; });
@@ -46,7 +50,7 @@ export class WorldLight {
       this.before.call(scene, r, s, camera, target);
       this.#writeAtmosphere();
       atm[SLOT.SWITCH * 4] = 1;
-      atm[SLOT.SWITCH * 4 + 1] = this.sun.fixed ? 1 : 0;
+      atm[SLOT.SWITCH * 4 + 1] = this.fixedUse;
       this.sun.update(camera);
       this.painted?.update();
     };

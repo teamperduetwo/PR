@@ -5,7 +5,7 @@
 // cloud shade and moving shadows with everything else. It also hands over the sun map of its
 // scenery as `world.fixedSunMap`, so that trees and houses shade the characters.
 // Because that map is drawn once, moods in such a world change colours but not the sun's position.
-import { Color, Matrix4, Vector3, Vector4 } from 'three';
+import { Color, Matrix4, Vector3 } from 'three';
 import { atmUniform, atmosphereGLSL } from './atmosphere.js';
 import { moods } from './moods.js';
 import { skyGradientGLSL } from './sky.js';
@@ -15,14 +15,15 @@ const sunVector = () => {
   return new Vector3().setFromSphericalCoords(1, (90 - elevation) * Math.PI / 180, azimuth * Math.PI / 180);
 };
 const shadowMap = () => ({ map: { value: null }, matrix: { value: new Matrix4() } });
-const near = shadowMap(), far = shadowMap(), moving = [shadowMap(), shadowMap()];
+const near = shadowMap(), far = shadowMap(), moving = [shadowMap(), shadowMap(), shadowMap()];
 
 export const paintedLightUniforms = {
   uAtm: atmUniform,
   uSun: { value: sunVector() },
   uShadow: near.map, uShadowM: near.matrix, uShadowFar: far.map, uShadowFarM: far.matrix,
   uMoving0: moving[0].map, uMovingM0: moving[0].matrix, uMoving1: moving[1].map, uMovingM1: moving[1].matrix,
-  uMoving: { value: new Vector4() },
+  uMoving2: moving[2].map, uMovingM2: moving[2].matrix, uMovingBias: { value: new Vector3() },
+  uMoving: { value: new Vector3() },
   uLightSun: { value: new Color() }, uLightFill: { value: new Color(1, 1, 1) },
   uZenith: { value: new Color() }, uUpper: { value: new Color() },
   uHorizon: { value: new Color() }, uAureole: { value: new Color() },
@@ -30,9 +31,10 @@ export const paintedLightUniforms = {
 
 export const paintedLightGLSL = /* glsl */`
 uniform vec3 uSun, uLightSun, uLightFill;
-uniform sampler2D uShadow, uShadowFar, uMoving0, uMoving1;
-uniform mat4 uShadowM, uShadowFarM, uMovingM0, uMovingM1;
-uniform vec4 uMoving; // x on, y map size, z and w depth bias
+uniform sampler2D uShadow, uShadowFar, uMoving0, uMoving1, uMoving2;
+uniform mat4 uShadowM, uShadowFarM, uMovingM0, uMovingM1, uMovingM2;
+uniform vec3 uMoving; // x how the fixed map is used (see SLOT.SWITCH), y map size, z number of maps
+uniform vec3 uMovingBias;
 #define SUN uLightSun
 ${atmosphereGLSL}
 ${skyGradientGLSL}
@@ -47,7 +49,9 @@ vec3 skyCol( vec3 V ) {
 
 bool inMap( vec3 c ) { return min( min( c.x, c.y ), c.z ) > 0.002 && max( max( c.x, c.y ), c.z ) < 0.998; }
 
-// Shadows of characters, from the same maps that three's materials use.
+float mapCover( vec3 c ) { vec2 e = min( c.xy, 1.0 - c.xy ); return smoothstep( 0.01, 0.09, min( e.x, e.y ) ); }
+
+// Live shadows, from the same maps that three's materials use.
 float movingTap( sampler2D map, vec3 c, float bias ) {
   const vec4 UNPACK = vec4( vec3( 1.0, 1.0 / 256.0, 1.0 / 65536.0 ) * ( 255.0 / 256.0 ), 1.0 / 16777216.0 );
   vec2 st = c.xy * uMoving.y - 0.5;
@@ -60,12 +64,19 @@ float movingTap( sampler2D map, vec3 c, float bias ) {
   }
   return min( sum * 0.25, 1.0 );
 }
-float movingShadow( vec3 p ) {
-  if ( uMoving.x < 0.5 ) return 1.0;
+// x is the light that gets through, y how much of the point the live maps cover.
+vec2 movingShadow( vec3 p ) {
+  if ( uMoving.x < 0.5 ) return vec2( 1.0, 0.0 );
   vec3 c = ( uMovingM0 * vec4( p, 1.0 ) ).xyz;
-  if ( inMap( c ) ) return movingTap( uMoving0, c, uMoving.z );
+  if ( inMap( c ) ) return vec2( movingTap( uMoving0, c, uMovingBias.x ), 1.0 );
   c = ( uMovingM1 * vec4( p, 1.0 ) ).xyz;
-  return inMap( c ) ? movingTap( uMoving1, c, uMoving.w ) : 1.0;
+  if ( inMap( c ) ) return vec2( movingTap( uMoving1, c, uMovingBias.y ), uMoving.z > 2.5 ? 1.0 : mapCover( c ) );
+  if ( uMoving.z < 2.5 ) return vec2( 1.0, 0.0 );
+  c = ( uMovingM2 * vec4( p, 1.0 ) ).xyz;
+  return inMap( c ) ? vec2( movingTap( uMoving2, c, uMovingBias.z ), mapCover( c ) ) : vec2( 1.0, 0.0 );
+}
+float withFixed( vec2 live, float fixedLit ) {
+  return uMoving.x > 1.5 ? mix( fixedLit, live.x, live.y ) : live.x * fixedLit;
 }
 
 // Shadows of the scenery: a fine map around the village, a coarse one for the land beyond.
@@ -80,6 +91,8 @@ float fixedFar( vec3 p ) {
   return s * 0.25;
 }
 float shadowAt( vec3 p, float soft ) {
+  vec2 live = movingShadow( p );
+  if ( uMoving.x > 1.5 && live.y > 0.999 ) return live.x;
   vec3 c = ( uShadowM * vec4( p, 1.0 ) ).xyz;
   if ( ! inMap( c ) ) return fixedFar( p );
   float s = 0.0;
@@ -87,10 +100,12 @@ float shadowAt( vec3 p, float soft ) {
     float r = sqrt( ( float( i ) + 0.5 ) / 9.0 ), a = float( i ) * 2.39996;
     s += step( c.z - 0.0011, texture2D( uShadow, c.xy + vec2( cos( a ), sin( a ) ) * r * soft / 4096.0 ).r );
   }
-  return s / 9.0 * movingShadow( p );
+  return withFixed( live, s / 9.0 );
 }
 // Fewer taps, for looking up once per leaf or blade.
 float shadowFast( vec3 p ) {
+  vec2 live = movingShadow( p );
+  if ( uMoving.x > 1.5 && live.y > 0.999 ) return live.x;
   vec3 c = ( uShadowM * vec4( p, 1.0 ) ).xyz;
   if ( ! inMap( c ) ) return fixedFar( p );
   float s = 0.0;
@@ -98,7 +113,7 @@ float shadowFast( vec3 p ) {
     float a = float( i ) * 1.5708 + 0.6;
     s += step( c.z - 0.0013, texture2D( uShadow, c.xy + vec2( cos( a ), sin( a ) ) * 2.2 / 4096.0 ).r );
   }
-  return s * 0.25 * movingShadow( p );
+  return withFixed( live, s * 0.25 );
 }
 
 // Soft sky light on open ground. The mood's tint is added in lightIt.
@@ -132,8 +147,9 @@ function fillTint(mood, target) {
 
 /** Keeps the painted world's uniforms in step with the shared light. */
 export class PaintedWorldLight {
-  constructor(sun, fixedSunMap) {
+  constructor(sun, fixedSunMap, use) {
     this.sun = sun;
+    this.use = use;
     sun.setFixedMap(fixedSunMap);
   }
 
@@ -149,14 +165,15 @@ export class PaintedWorldLight {
   }
 
   update() {
-    const [a, b] = this.sun.lights;
-    if (!a.shadow.map || !b.shadow.map) return; // made by three on the first frame
-    [a, b].forEach((light, i) => {
-      moving[i].map.value = light.shadow.map.texture;
-      moving[i].matrix.value = light.shadow.matrix;
+    const { lights } = this.sun;
+    if (lights.some((light) => !light.shadow.map)) return; // made by three on the first frame
+    const bias = paintedLightUniforms.uMovingBias.value;
+    lights.forEach(({ shadow }, i) => {
+      moving[i].map.value = shadow.map.texture;
+      moving[i].matrix.value = shadow.matrix;
+      bias.setComponent(i, 1e-4 - shadow.bias);
     });
-    paintedLightUniforms.uMoving.value.set(
-      1, a.shadow.mapSize.x, 1e-4 - a.shadow.bias, 1e-4 - b.shadow.bias);
+    paintedLightUniforms.uMoving.value.set(this.use, lights[0].shadow.mapSize.x, lights.length);
   }
 
   dispose() {

@@ -7,7 +7,13 @@ const SETTINGS = {
   medium: { ends: [16, 60, 210], size: 1536, every: [1, 2, 4] },
   high: { ends: [16, 60, 240], size: 2048, every: [1, 2, 4] },
 };
-// For worlds that bring a sun map of their scenery: only characters are drawn here.
+// For worlds whose scenery also casts near the camera, with that sun map shading what is further out.
+export const NEAR_SCENERY = {
+  low: { ends: [14, 45], size: 1536, every: [1, 3] },
+  medium: { ends: [16, 66], size: 2048, every: [1, 2] },
+  high: { ends: [18, 48, 100], size: 2048, every: [1, 2, 3] },
+};
+// For worlds that bring a sun map of all their scenery: only characters are drawn here.
 export const CHARACTERS_ONLY = {
   low: { ends: [12, 45], size: 1024, every: [1, 2] },
   medium: { ends: [12, 45], size: 1536, every: [1, 2] },

@@ -5,8 +5,8 @@ import { Kit, C, mixc, MAT, v3 } from './kit.js';
 import { rng, noise, lerp, clamp, smooth } from './noise.js';
 import { height, WATER, HOUSES, BYRES, PENS, FIELD, NESTS, PATHS, FENCES } from './world.js';
 
-const W1 = 0x9a6238, W2 = 0x7d4c2c, W3 = 0xb98350, WD = 0x5c3a26, STRAW = 0xe0b75c, ROPE = 0xd0ae70;
-export const DYES = [0xe2603c, 0x2f9c98, 0xf0b63a]; // coral, teal, marigold: one per dragon shelter
+const W1 = 0x79563c, W2 = 0x5a4030, W3 = 0x957152, WD = 0x44302a, STRAW = 0xb8924e, ROPE = 0xd0ae70;
+export const DYES = [0x9c3524, 0x2b5a62, 0xb07f2c]; // madder red, woad blue, weld gold: one per dragon shelter
 const TAU = 6.28319;
 
 // closed shell from a roof surface: s(u,v) gives the top point, thickness goes along -n (approximately down/in)
@@ -30,9 +30,9 @@ function sheaf(k, x, y, z, s = 1, lean = [0, 0]) {
   for (let i = 0; i < 26; i++) {
     const a = i * 2.4, r = Math.sqrt(i / 26), dx = Math.cos(a) * r, dz = Math.sin(a) * r, h = (1.25 - 0.3 * r) * s, tw = 0.35;
     const P = [[dx * .2, -0.55], [dx * 0.1, 0], [dx * 0.26, 0.45], [dx * 0.52, 0.85], [dx * 0.78, 1.05]].map(([q, yy], j) => { const f = [0.2, 0.1, 0.26, 0.52, 0.78][j]; return [x + (Math.cos(a + yy * tw) * r * f + lean[0] * yy) * s, y + yy * h, z + (Math.sin(a + yy * tw) * r * f + lean[1] * yy) * s]; });
-    k.sweep(P, t => { const w = (t < 0.62 ? 0.028 : 0.028 + 0.055 * Math.sin((t - 0.62) / 0.38 * Math.PI)) * s; return [w, w]; }, R() < 0.5 ? 0xe9bb55 : 0xd09a3c, { seg: 5, mat: MAT.thatch, wob: 0, edge: 0.3 });
+    k.sweep(P, t => { const w = (t < 0.62 ? 0.028 : 0.028 + 0.055 * Math.sin((t - 0.62) / 0.38 * Math.PI)) * s; return [w, w]; }, R() < 0.5 ? 0xc99a45 : 0xa87a30, { seg: 5, mat: MAT.thatch, wob: 0, edge: 0.3 });
   }
-  k.ring([x, y + 0.02, z], 0.13 * s, 0.045 * s, 'y', 0xd2553a, 9);
+  k.ring([x, y + 0.02, z], 0.13 * s, 0.045 * s, 'y', 0x8a3323, 9);
 }
 
 function door(k, z, w, h, col, dir = 1) { // an egg-topped door in a heavy frame, facing +z*dir
@@ -93,7 +93,7 @@ function longhouse(b, big) {
       k.sweep(path, t => [0.1, lerp(big ? 0.34 : 0.26, big ? 0.24 : 0.19, t)], W3, { sq: 5, seg: 12, up: [0, 1, 0], edge: 0.6 });
       for (let f = 0; f < (big ? 7 : 5); f++) { // feather slats under each board
         const v = 0.2 + f * (big ? 0.115 : 0.155), q = prof(gx * 0.98, s * v), ln = (big ? 0.95 : 0.66) * (1 - 0.07 * f);
-        k.sweep([[gx - e * 0.06, q[1] - 0.28, q[0]], [gx - e * 0.07, q[1] - 0.28 - ln * 0.55, q[0] - s * 0.03], [gx - e * 0.05, q[1] - 0.28 - ln, q[0] + s * 0.13]], t => [0.04, (big ? 0.24 : 0.2) * Math.sqrt(Math.max(0.05, 1 - t ** 3))], f % 2 ? 0xc9824a : 0xe0a95e, { sq: 3, seg: 10, up: [0, 0, 1], edge: 0.45 });
+        k.sweep([[gx - e * 0.06, q[1] - 0.28, q[0]], [gx - e * 0.07, q[1] - 0.28 - ln * 0.55, q[0] - s * 0.03], [gx - e * 0.05, q[1] - 0.28 - ln, q[0] + s * 0.13]], t => [0.04, (big ? 0.24 : 0.2) * Math.sqrt(Math.max(0.05, 1 - t ** 3))], f % 2 ? 0x7a5436 : 0xa07a50, { sq: 3, seg: 10, up: [0, 0, 1], edge: 0.45 });
       }
     }
     sheaf(k, gx, ry(gx) + 0.42, 0, big ? 1.75 : 1.15, [e * 0.25, 0]);
@@ -112,7 +112,7 @@ function longhouse(b, big) {
     for (const s of [-1, 1]) for (let r = rows - 1; r >= 0; r--) {
       const v0 = Math.max(0, r / rows - 0.05), v1 = (r + 1) / rows + 0.035;
       shell(k, (u, v) => { const x = X(u), vv = lerp(v0, v1, v), q = prof(x, s * Math.max(0.001, vv)), l = 0.05 + 0.2 * v + 0.05 * (noise(x * 2.3, r * 9 + v) - 0.5); return [x, q[1] + l + (v > 0.95 ? (noise(x * 6, r * 3) - 0.5) * 0.12 : 0), q[0] + s * (v > 0.95 ? (noise(x * 7 + 5, r) - 0.3) * 0.16 : 0)]; },
-        38, 5, 0.17, (u, v) => { const n = noise(u * 60, r * 5 + v * 2), m = noise(u * 9 + 3, r * 1.3); let c = mixc(C(0xc9983f), C(0xf0cd74), n * 0.65 + 0.3 * v); return mixc(c, C(0x92984a), smooth(0.55, 0.85, m) * 0.5); }, () => C(0x8c6430), MAT.thatch);
+        38, 5, 0.17, (u, v) => { const n = noise(u * 60, r * 5 + v * 2), m = noise(u * 9 + 3, r * 1.3); let c = mixc(C(0x8f6d38), C(0xc6a262), n * 0.65 + 0.3 * v); return mixc(c, C(0x92984a), smooth(0.55, 0.85, m) * 0.5); }, () => C(0x8c6430), MAT.thatch);
     }
     for (let i = 0; i < 2600; i++) { const u = R(), row = 1 + Math.floor(R() * rows), s = R() < 0.5 ? -1 : 1, x = X(u) * 0.99, q = prof(x, s * (row / rows + 0.02)); k.blade([x, q[1] + 0.2, q[0]], [(R() - 0.5) * 0.4, -0.75, s * 0.8], 0.22 + R() * 0.2, 5); }
     for (let i = 0; i <= 16; i++) { const x = X(0.02 + i / 16 * 0.96), y = ry(x) + 0.24; for (const s of [-1, 1]) k.sweep([[x + s * 0.16, y + 0.24, -s * 0.18], [x, y + 0.04, s * 0.32], [x - s * 0.1, y - 0.62, s * 0.86]], () => [0.05, 0.06], W3, { sq: 3, seg: 7 }); }
@@ -124,11 +124,11 @@ function longhouse(b, big) {
   for (const s of [-1, 1]) for (let i = 0; i < 3; i++) k.board([-0.95, 1.32 - i * 0.17, s * (0.12 + i * 0.24)], [0.95, 1.32 - i * 0.17, s * (0.12 + i * 0.24)], 0.32, 0.07, i % 2 ? W1 : W3, { up: [0, 0.8, s * 0.55] });
   k.pop();
   // door in the long side, under a porch
-  k.at(0, 0, hw(0) - 0.12); door(k, 0, dw, dh, big ? 0x2f8f8b : 0xc9573a);
+  k.at(0, 0, hw(0) - 0.12); door(k, 0, dw, dh, big ? 0x2b5a62 : 0x7e3324);
   if (big) {
     for (const s of [-1, 1]) { k.log([s * 1.75, -0.2, 2.5], [s * 1.6, 3.2, 2.3], 0.24, 0.19, W3, { edge: 0.5 }); for (const y of [0.55, 2.55]) k.ring([s * 1.7, y, 2.42], 0.24, 0.05, 'y', DYES[0], 12); }
     const pr = (u, v) => { const x = (v * 2 - 1) * 2.7, z = lerp(-0.3, 3.2, u); return [x, 4.35 + u * 0.35 - Math.abs(x) ** 1.35 * 0.46, z]; };
-    shell(k, pr, 9, 14, 0.2, (u, v) => mixc(C(0xd9a94e), C(0xf0cd74), noise(u * 9, v * 30)), () => C(0x8c6430), MAT.thatch);
+    shell(k, pr, 9, 14, 0.2, (u, v) => mixc(C(0x96733c), C(0xc6a262), noise(u * 9, v * 30)), () => C(0x8c6430), MAT.thatch);
     for (const s of [-1, 1]) k.sweep(Array.from({ length: 8 }, (_, i) => { const p = pr(1, 0.5 + s * i / 7 * 0.51); return [p[0], p[1] - 0.05, p[2] + 0.1]; }), t => [0.09, lerp(0.26, 0.17, t)], W3, { sq: 5, seg: 12, up: [0, 1, 0], edge: 0.6 });
     k.board([-2.0, 3.12, 2.3], [2.0, 3.12, 2.3], 0.3, 0.3, W1); sheaf(k, 0, 5.05, 3.25, 1.3, [0, 0.25]);
     for (const s of [-1, 1]) lantern(k, s * 1.25, 2.7, 2.35);
@@ -248,11 +248,11 @@ export function buildVillage() {
     for (const x of [-1, 0, 1]) for (const z of [-1, 1]) { k.log([x * 2.1, -0.3, z * 1.6], [x * 2.05, 1.0, z * 1.55], 0.24, 0.18, W2); k.stone(x * 2.05, 1.08, z * 1.55, 0.44, { flat: 0.32, det: 8, moss: 0 }); }
     for (const z of [-1.55, 1.55]) k.log([-3.1, 1.36, z], [3.1, 1.36, z], 0.2, 0.2, W2, { capCol: 0xe6bd86 });
     for (let i = 0; i < 7; i++) { const y = f + 0.16 + i * 0.3; for (const s of [-1, 1]) { if (!(s === 1 && i > 0 && i < 6)) k.log([-L / 2 - 0.35, y, s * W / 2], [L / 2 + 0.35, y, s * W / 2], 0.175, 0.165, i % 2 ? W1 : W3, { capCol: 0xe6bd86, bend: 0.03 }); else for (const e of [-1, 1]) k.log([e * (L / 2 + 0.35), y, W / 2], [e * 0.72, y, W / 2], 0.175, 0.165, i % 2 ? W1 : W3); k.log([s * L / 2, y + 0.15, -W / 2 - 0.35], [s * L / 2, y + 0.15, W / 2 + 0.35], 0.175, 0.165, i % 2 ? W3 : W1, { capCol: 0xe6bd86, bend: 0.03 }); } }
-    k.at(0, f + 0.25, W / 2); door(k, 0, 1.25, 1.8, 0xe0a032); k.pop();
+    k.at(0, f + 0.25, W / 2); door(k, 0, 1.25, 1.8, 0x8a6526); k.pop();
     for (let i = 0; i < 9; i++) k.board([-2.5, f + 0.05, -1.8 + i * 0.52], [2.5, f + 0.05, -1.8 + i * 0.52], 0.5, 0.12, W1);
     const pr = (x, v) => { const s = Math.abs(v); return [Math.sign(v) * 3.0 * s, 6.5 + 0.35 * (x / 3) ** 2 - 3.1 * s ** 1.2 - 0.12 * Math.sin(s * 3.14)]; };
     for (const e of [-1, 1]) for (let i = 0; i < 9; i++) { const z = -1.8 + i * 0.45; k.board([e * 2.5, 3.6, z], [e * 2.5, pr(2.5, z / 3)[1] - 0.15, z], 0.44, 0.12, i % 2 ? W1 : W3, { up: [1, 0, 0], seg: 8 }); }
-    for (const s of [-1, 1]) for (let r = 4; r >= 0; r--) shell(k, (u, v) => { const x = (u - 0.5) * 6.7, vv = lerp(Math.max(0, r / 5 - 0.05), (r + 1) / 5 + 0.03, v), q = pr(x, s * Math.max(0.001, vv)); return [x, q[1] + 0.05 + 0.2 * v + 0.05 * (noise(x * 2.3, r * 7) - 0.5), q[0]]; }, 20, 4, 0.16, (u, v) => mixc(C(0xc9983f), C(0xf0cd74), noise(u * 40, r * 5 + v * 2) * 0.7 + 0.25 * v), () => C(0x8c6430), MAT.thatch);
+    for (const s of [-1, 1]) for (let r = 4; r >= 0; r--) shell(k, (u, v) => { const x = (u - 0.5) * 6.7, vv = lerp(Math.max(0, r / 5 - 0.05), (r + 1) / 5 + 0.03, v), q = pr(x, s * Math.max(0.001, vv)); return [x, q[1] + 0.05 + 0.2 * v + 0.05 * (noise(x * 2.3, r * 7) - 0.5), q[0]]; }, 20, 4, 0.16, (u, v) => mixc(C(0x8f6d38), C(0xc6a262), noise(u * 40, r * 5 + v * 2) * 0.7 + 0.25 * v), () => C(0x8c6430), MAT.thatch);
     k.sweep([-3.4, -1.7, 0, 1.7, 3.4].map(x => [x, pr(x, 0)[1] + 0.2, 0]), () => [0.18, 0.16], STRAW, { mat: MAT.thatch });
     for (const e of [-1, 1]) { for (const s of [-1, 1]) k.sweep(Array.from({ length: 8 }, (_, i) => { const q = pr(3.4, s * i / 7 * 1.03); return [e * 3.42, q[1], q[0]]; }), t => [0.08, lerp(0.24, 0.17, t)], W3, { sq: 5, seg: 12, edge: 0.6 }); sheaf(k, e * 3.42, 7.15, 0, 1.0, [e * 0.2, 0]); }
     for (let i = 0; i < 5; i++) k.board([-0.75, 0.2 + i * 0.32, 4.1 - i * 0.36], [0.75, 0.2 + i * 0.32, 4.1 - i * 0.36], 0.36, 0.11, W3); for (const s of [-1, 1]) k.board([s * 0.72, 0.0, 4.35], [s * 0.72, 1.65, 2.4], 0.12, 0.2, W2);
@@ -267,7 +267,7 @@ export function buildVillage() {
     basket(k, -41.5, g(-41.5, 9), 9, 1.4, 1); basket(k, -40.4, g(-40.4, 9.6), 9.6, 1.2, 0); cart(k, -38.5, 18.5, 0.6);
     banner(k, -39, 5, 5.2, DYES[0]); banner(k, -39.5, 20.5, 5.2, DYES[1]); add('dragon yard', k); }
   { // the Great Rowan's egg ring
-    const k = new Kit(72), eg = [[0xf27b55, 0x9c2f2b], [0x57b9b1, 0x1f5f73], [0xf6cf62, 0xb8692b], [0xb9cf6b, 0x57802f], [0xe7dfcf, 0x6d6fa8]];
+    const k = new Kit(72), eg = [[0x7a2c22, 0x1d1210], [0x35606a, 0x101f28], [0xa9772c, 0x36200f], [0x5c6840, 0x1c2414], [0xa39a8a, 0x34343f]];
     NESTS.forEach((n, i) => { const y = height(n.x, n.z); nest(k, n.x, y, n.z, 1.15, 1); egg(k, n.x, y + 0.13, n.z, 1.12, eg[i][0], eg[i][1], 0.1); egg(k, n.x + 0.55, y + 0.12, n.z + 0.2, 0.62, eg[i][0], eg[i][1], 0.35); });
     for (const [a, h] of [[2.8, 1.3], [3.45, 1.7], [4.15, 1.2], [4.8, 1.55], [5.5, 1.25]]) { const x = Math.cos(a) * 9.6, z = Math.sin(a) * 9.6; k.stone(x, height(x, z) + h * 0.35, z, h * 0.78, { flat: 1.35, det: 13, sx: 0.8, moss: 0.5 }); }
     for (const [x, z] of [[-2.2, 14.8], [2.4, 14.8]]) banner(k, x, z, 5.0, DYES[2]); add('egg ring', k); }
@@ -280,7 +280,7 @@ export function buildVillage() {
       for (let r = 0; r < rows; r++) for (let q = 0; q < 26; q++) { const a = -14 + q * 1.12 + (R() - 0.5) * 0.25, b = lerp(b0, b1, (r + 0.5) / rows), [x, z] = w(a, b), y = height(x, z) + 0.32; if (crop === 1 && R() < 0.94) cabbage(k, x, y, z, 0.3 + R() * 0.12); if (crop === 2) for (let i = 0; i < 16; i++) k.blade([x + (R() - 0.5) * 0.9, y - 0.05, z + (R() - 0.5) * 0.35], [(R() - 0.5) * 0.5, 1, (R() - 0.5) * 0.5], 0.4 + R() * 0.25, 0); }
     }
     railFence(k, FENCES[0]);
-    { const [x, z] = w(-7, 0), y = height(x, z); k.log([x, y, z], [x, y + 2.5, z], 0.09, 0.07, W2); k.log([x - 0.95, y + 1.75, z], [x + 0.95, y + 1.85, z], 0.06, 0.05, W3); sheaf(k, x, y + 2.35, z, 1.0); k.grid(14, 8, (u, v) => { const a = u * TAU; return { p: [x + Math.cos(a) * lerp(0.22, 0.55, v) * 1.25, y + 2.0 - v * 1.15, z + Math.sin(a) * lerp(0.18, 0.5, v)], c: Math.abs(v - 0.8) < 0.09 ? C(0xf6dfb0) : C(0x2f8f8b), g: [u * 3, v * 2] }; }, MAT.cloth, { closeU: true }); }
+    { const [x, z] = w(-7, 0), y = height(x, z); k.log([x, y, z], [x, y + 2.5, z], 0.09, 0.07, W2); k.log([x - 0.95, y + 1.75, z], [x + 0.95, y + 1.85, z], 0.06, 0.05, W3); sheaf(k, x, y + 2.35, z, 1.0); k.grid(14, 8, (u, v) => { const a = u * TAU; return { p: [x + Math.cos(a) * lerp(0.22, 0.55, v) * 1.25, y + 2.0 - v * 1.15, z + Math.sin(a) * lerp(0.18, 0.5, v)], c: Math.abs(v - 0.8) < 0.09 ? C(0xf6dfb0) : C(0x2b5a62), g: [u * 3, v * 2] }; }, MAT.cloth, { closeU: true }); }
     const [cx, cz] = w(-19, -7); cart(k, cx, cz, 1.3); add('fields', k); }
   { // hay across the river and on the east meadow
     const k = new Kit(91); [[88, 6, 1.15], [94, 1, 1], [99, 9, 1.25], [106, 2, 0.95], [-14, 52, 1], [-19, 57, 1.15], [92, -52, 1.1]].forEach(a => haystack(k, ...a)); add('haystacks', k); }
@@ -318,7 +318,7 @@ export function buildVillage() {
     for (let r = 0; r < 3; r++) for (let i = 0; i < 11; i++) { const a = (i + r * 0.5) / 11 * TAU; k.stone(x + Math.cos(a) * 1.15, y + 0.12 + r * 0.3, z + Math.sin(a) * 1.15, 0.37, { det: 7, moss: r === 2 ? 0.1 : 0.4, ry: -a }); }
     k.lathe([[1.05, 0.55], [0, 0.55]], 16, 0x2f6f78).p; const q = k.p.length; for (let v = q - 34 * 3; v < q; v += 3) { k.p[v] += x; k.p[v + 1] += y; k.p[v + 2] += z; }
     for (const s of [-1, 1]) k.log([x + s * 1.35, y - 0.2, z], [x + s * 1.2, y + 2.6, z], 0.14, 0.11, W3); k.log([x - 1.5, y + 1.95, z], [x + 1.6, y + 1.95, z], 0.11, 0.11, W2); for (let i = 0; i < 5; i++) k.ring([x - 0.2 + i * 0.1, y + 1.95, z], 0.13, 0.05, 'x', ROPE, 10); k.rope([x, y + 1.9, z], [x, y + 1.15, z], 0, 0.03);
-    k.at(x, y + 2.5, z); shell(k, (u, v) => { const a = (v * 2 - 1); return [(u - 0.5) * 3.7, 1.1 - Math.abs(a) ** 1.25 * 1.05, a * 1.35]; }, 10, 12, 0.18, (u, v) => mixc(C(0xc9983f), C(0xf0cd74), noise(u * 20, v * 14)), () => C(0x8c6430), MAT.thatch); k.pop();
+    k.at(x, y + 2.5, z); shell(k, (u, v) => { const a = (v * 2 - 1); return [(u - 0.5) * 3.7, 1.1 - Math.abs(a) ** 1.25 * 1.05, a * 1.35]; }, 10, 12, 0.18, (u, v) => mixc(C(0x8f6d38), C(0xc6a262), noise(u * 20, v * 14)), () => C(0x8c6430), MAT.thatch); k.pop();
     for (const f of FENCES.slice(1)) railFence(k, f);
     // retaining stones on the step below the hall
     for (let i = 0; i < 40; i++) { const xx = -43 + i * 1.95; if (Math.abs(xx + 14) < 2.4 || Math.abs(xx - 18) < 2.2 || xx > 40) continue; const wob = 5 * (noise(xx * 0.05 + 12, -22 * 0.02) - 0.5), zz = -22 - wob; k.stone(xx, height(xx, zz) + 0.05, zz + R() * 0.8, 1.05 + R() * 0.6, { flat: 0.85, det: 12, moss: 0.55 }); if (R() < 0.6) k.stone(xx + 0.8, height(xx + 0.8, zz + 1.7) + 0.1, zz + 1.7, 0.55 + R() * 0.3, { det: 9 }); }

@@ -24,7 +24,7 @@ export const SLOT = {
   HEIGHT: 4,  // x valley haze density, y falloff (1/m), z base height, w wispiness
   CLOUD: 5,   // xy drift (m), z 1/size, w darkness of cloud shade
   MISC: 6,    // x cloud cover, y cloud edge softness, z warm shadow edge, w time
-  SWITCH: 7,  // x 1 only while a scene lit by this module is drawn, y 1 if the last sun map is a fixed one
+  SWITCH: 7,  // x 1 only while a scene lit by this module is drawn, y the use of a fixed sun map: 0 none, 1 with the cascades, 2 beyond them
 };
 
 export function setSlot(slot, x, y, z, w) {
@@ -223,7 +223,8 @@ function patch() {
       }
     }
     #pragma unroll_loop_end
-    return ( lit + remain ) * fixedLit;
+    // 1: the fixed map holds scenery the cascades lack. 2: it takes over where they end.
+    return uAtm[ 7 ].y > 1.5 ? lit + remain * fixedLit : ( lit + remain ) * fixedLit;
   }
 #endif
 

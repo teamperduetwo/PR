@@ -28,9 +28,9 @@ vec3 flecks(vec2 q, vec3 V, float amt){ vec2 c=floor(q*6.5), f=fract(q*6.5)-.5; 
 export const MEADOW = /* glsl */`
 void meadow(vec2 xz, float gold, out vec3 lo, out vec3 hi){
   float a = texture2D(uNoise, xz*.0052).g, b = texture2D(uNoise, xz*.021+.4).g, c = texture2D(uNoise, xz*.09).r;
-  vec3 g0 = mix(vec3(.030,.098,.016), vec3(.075,.150,.018), a), g1 = mix(vec3(.105,.275,.035), vec3(.31,.42,.050), smoothstep(.2,.85,a*.65+b*.35));
-  g1 = mix(g1, vec3(.12,.36,.10), smoothstep(.62,.9,b)*.55);
-  vec3 y0 = mix(vec3(.20,.16,.022), vec3(.30,.20,.035), b), y1 = mix(vec3(.56,.335,.050), vec3(.76,.49,.115), a*.5+b*.5);
+  vec3 g0 = mix(vec3(.022,.056,.016), vec3(.046,.082,.018), a), g1 = mix(vec3(.080,.158,.036), vec3(.205,.245,.052), smoothstep(.2,.85,a*.65+b*.35));
+  g1 = mix(g1, vec3(.070,.155,.070), smoothstep(.62,.9,b)*.55);
+  vec3 y0 = mix(vec3(.130,.088,.020), vec3(.19,.112,.026), b), y1 = mix(vec3(.47,.255,.046), vec3(.64,.375,.090), a*.5+b*.5);
   lo = mix(g0,y0,gold)*(.8+.4*c); hi = mix(g1,y1,gold)*(.86+.28*c); }
 float gust(vec2 p){ vec2 q = p - vec2(5.2,1.9)*uTime; float a = textureLod(uNoise, q*.0105, 0.).g, b = textureLod(uNoise, q*.034+vec2(.3,.1), 0.).g; return smoothstep(.34,.82,a*.68+b*.32); }
 `;
@@ -93,11 +93,11 @@ void main(){ vec3 N=normalize(vN),V=normalize(vP-cameraPosition),lo,hi; float D=
   float cover=ins*k.b*1.3; vec3 a=mix(lo,hi,mix(.78,mix(.34,.66,smoothstep(14.,90.,D)),ins)); a*=1.-.10*smoothstep(.2,1.,cover)*(1.-smoothstep(40.,120.,D));
   if(ins<1.){ float o=1.-ins, up=smoothstep(26.,95.,vP.y+n1*22.); a=mix(a,vec3(.12,.24,.12),up*.75*o);
     // a quilt of wheat strips across the valley floor
-    vec2 fq=mat2(.96,.28,-.28,.96)*vP.xz/vec2(120.,64.); vec2 fc=floor(fq), ff=abs(fract(fq)-.5); float pick=step(.42,hash2(fc))*smoothstep(.47,.44,max(ff.x,ff.y+.012))*smoothstep(24.,12.,vP.y)*smoothstep(.985,.995,N.y+.008); a=mix(a,mix(vec3(.52,.315,.05),vec3(.70,.46,.10),hash2(fc+9.))*(.86+.28*n1),pick*.92*o);
+    vec2 fq=mat2(.96,.28,-.28,.96)*vP.xz/vec2(120.,64.); vec2 fc=floor(fq), ff=abs(fract(fq)-.5); float pick=step(.42,hash2(fc))*smoothstep(.47,.44,max(ff.x,ff.y+.012))*smoothstep(24.,12.,vP.y)*smoothstep(.985,.995,N.y+.008); a=mix(a,mix(vec3(.40,.225,.045),vec3(.55,.33,.080),hash2(fc+9.))*(.86+.28*n1),pick*.92*o);
     float cold=smoothstep(140.,225.,vP.y+n1*60.), rock=smoothstep(.86,.70,N.y); a=mix(a,vec3(.25,.29,.36),smoothstep(75.,135.,vP.y+n1*40.)); a=mix(a,vec3(.80,.88,1.0),cold*(1.-rock*.75)); }
-  vec3 soil=mix(vec3(.30,.185,.095),vec3(.52,.36,.19),n1); soil=mix(soil,soil*.62,smoothstep(.62,.8,n2)*.6);
+  vec3 soil=mix(vec3(.20,.125,.072),vec3(.36,.25,.145),n1); soil=mix(soil,soil*.62,smoothstep(.62,.8,n2)*.6);
   float pd=(k.r-.25)*8.; float path=smoothstep(.28,-.12,pd+(n1-.5)*1.3+(n2-.5)*.5)*ins; float dirt=smoothstep(.32,.62,k.a+(n2-.5)*.32)*ins;
-  vec3 road=mix(soil,vec3(.66,.49,.28),.6); road*=mix(.80,1.06,smoothstep(-.1,-.9,pd)); float peb=smoothstep(.70,.78,texture2D(uNoise,vP.xz*.62).r); road=mix(road,vec3(.62,.56,.47),peb*.6);
+  vec3 road=mix(soil,vec3(.44,.33,.21),.6); road*=mix(.80,1.06,smoothstep(-.1,-.9,pd)); float peb=smoothstep(.70,.78,texture2D(uNoise,vP.xz*.62).r); road=mix(road,vec3(.62,.56,.47),peb*.6);
   a=mix(a,soil*.92,dirt); a=mix(a,road,path);
   float wet=smoothstep(-.35,-.95,vP.y+(n1-.5)*.4); vec3 sand=mix(vec3(.46,.37,.22),vec3(.30,.27,.20),smoothstep(-.9,-1.5,vP.y)); a=mix(a,sand*(.8+.4*n2),wet);
   vec3 glint=flecks(vP.xz,V,max(wet*step(-1.6,vP.y),dirt*.45))*ins*(1.-smoothstep(14.,38.,D));
@@ -143,15 +143,15 @@ void main(){ bool wood=vT.b>.5, core=vU.x<-.5; vec4 t=vec4(.45,.45,.45,1.);
   } else {
     float v=t.r*.75+vT.r*.28, r=vR; vec3 lo,mi,hi;
 #if KIND==0
-    lo=mix(vec3(.018,.075,.030),vec3(.040,.095,.020),r); mi=mix(vec3(.075,.225,.035),vec3(.16,.27,.030),r); hi=mix(vec3(.30,.50,.070),vec3(.50,.56,.075),r);
+    lo=mix(vec3(.012,.042,.022),vec3(.026,.052,.016),r); mi=mix(vec3(.048,.120,.032),vec3(.095,.145,.028),r); hi=mix(vec3(.165,.265,.060),vec3(.285,.300,.062),r);
 #elif KIND==1
-    lo=vec3(.010,.050,.034); mi=mix(vec3(.030,.120,.062),vec3(.055,.145,.050),r); hi=mix(vec3(.13,.29,.10),vec3(.23,.35,.09),r);
+    lo=vec3(.007,.028,.024); mi=mix(vec3(.020,.066,.044),vec3(.034,.078,.036),r); hi=mix(vec3(.080,.160,.075),vec3(.135,.185,.066),r);
 #elif KIND==2
-    lo=vec3(.07,.13,.02); mi=mix(vec3(.25,.33,.04),vec3(.42,.36,.035),r); hi=mix(vec3(.60,.62,.09),vec3(.85,.62,.08),r);
+    lo=vec3(.050,.066,.018); mi=mix(vec3(.17,.185,.034),vec3(.29,.205,.030),r); hi=mix(vec3(.40,.365,.072),vec3(.58,.375,.066),r);
 #elif KIND==3
-    lo=vec3(.022,.080,.030); mi=mix(vec3(.09,.24,.04),vec3(.17,.26,.035),r); hi=mix(vec3(.32,.50,.08),vec3(.50,.52,.09),r);
+    lo=vec3(.014,.044,.022); mi=mix(vec3(.052,.120,.032),vec3(.095,.140,.030),r); hi=mix(vec3(.170,.260,.060),vec3(.270,.285,.066),r);
 #else
-    lo=vec3(.17,.016,.020); mi=mix(vec3(.50,.050,.022),vec3(.70,.125,.024),vT.r); hi=mix(vec3(.90,.21,.045),vec3(.98,.40,.07),vT.r);
+    lo=vec3(.085,.010,.014); mi=mix(vec3(.30,.026,.018),vec3(.42,.062,.020),vT.r); hi=mix(vec3(.62,.110,.032),vec3(.72,.205,.046),vT.r);
 #endif
     a=mix(lo,mi,smoothstep(.15,.55,v)); a=mix(a,hi,smoothstep(.5,.98,v)*.85);
 #if KIND==4
@@ -174,7 +174,7 @@ export const strandMat = () => material({ side: THREE.DoubleSide, vs: /* glsl */
 attribute vec3 iP,iD; attribute vec4 iQ; varying vec3 vP,vN,vC; varying float vT,vS;
 void main(){ float t=position.y, k=iQ.y; vec3 D=normalize(iD), V=normalize(iP-cameraPosition), S=normalize(cross(D,V)+vec3(iQ.z-.5,0.,iQ.w-.5)*.9); float fl=(k>1.5&&k<4.5)?1.:0.; float w=(k>4.5?.016:.028)*(1.-t*.85); if(fl>.5&&t>.6) w=.07*(1.-abs(t-.84)*4.); float L=iQ.x*(fl>.5?1.25:1.);
   vec3 p=iP+D*L*t+S*w*position.x*2.; float g=gust(iP.xz); p.x+=(k>4.5?.02:.13)*t*t*(g+.3*sin(uTime*3.+iP.z*3.+iP.x))*uWind; p.y-=(k>4.5?0.:.22)*t*t*L; vP=p; vN=normalize(mix(D,vec3(0.,1.,0.),.4)); vT=t; vS=shadowFast(iP+vN*.15);
-  vec3 lo,hi; meadow(iP.xz*3.,k==1.?.62:0.,lo,hi); if(k==0.||k==1.) vC=mix(lo,hi,.12+.95*t)*(.8+.5*iQ.z); else if(k>4.5) vC=mix(vec3(.42,.25,.06),vec3(1.,.74,.28),t*.65+iQ.z*.4); else { vec3 f=k<2.5?vec3(1.,.93,.80):k<3.5?vec3(.95,.22,.12):vec3(1.,.66,.08); vC=t>.6?f:mix(lo,hi,t); }
+  vec3 lo,hi; meadow(iP.xz*3.,k==1.?.62:0.,lo,hi); if(k==0.||k==1.) vC=mix(lo,hi,.12+.95*t)*(.8+.5*iQ.z); else if(k>4.5) vC=mix(vec3(.42,.25,.06),vec3(1.,.74,.28),t*.65+iQ.z*.4); else { vec3 f=k<2.5?vec3(.72,.66,.54):k<3.5?vec3(.50,.10,.07):vec3(.62,.38,.07); vC=t>.6?f:mix(lo,hi,t); }
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`, fs: /* glsl */`
 varying vec3 vP,vN,vC; varying float vT,vS; void main(){ vec3 V=normalize(vP-cameraPosition), a=uClay>.5?vec3(.52,.49,.45):vC; float sh=vS*cloudShade(vP); vec3 c=lightIt(a,normalize(vN),V,skyFill(vec3(0.,1.,0.))*mix(.45,1.,vT),sh,.4,.1); c+=a*SUN*.35*pow(sat(dot(V,uSun)*.5+.5),2.)*sh*vT; gl_FragColor=vec4(haze(c,vP),1.); }` });
 
@@ -197,7 +197,7 @@ void main(){ vec2 o=modelMatrix[3].xz+iR.xy; vec2 uv=o/400.+.5; vec4 k=texture2D
   float g=gust(o), fl=sin(uTime*(2.4+r1)+o.x*.8+o.y*.5+r2*6.)*.5; vec2 wd=normalize(vec2(1.,.36)); vec2 lean=vec2(cos(a),sin(a))*(.16+.3*r3) + wd*(.10+g*.62+fl*.10*(.4+g))*uWind; for(int i=0;i<4;i++){ vec2 q=o-uPart[i].xy; float r=uPart[i].z; if(r>0.){ float w=smoothstep(r,r*.35,length(q)); lean+=normalize(q+1e-3)*w*1.3; h*=1.-.62*w; } } float L=length(lean)*t*t; 
   vec3 p=b; p.xz+=s*position.x*W*2.*prof+lean*h*t*t; p.y+=h*t*(1.-.32*L*min(1.,L));
   vec3 lo,hi; meadow(o,k.g,lo,hi); vec3 c=mix(lo,hi,pow(t,.85)*.92+.06); c*=.80+.42*r3; c=mix(c,hi*1.22+vec3(.05,.045,.012),g*t*t*.62); 
-  if(k.g>.55) c=mix(c,vec3(.86,.62,.24),smoothstep(.55,.9,t)*(.16+.42*r1)); if(y<-.2) c=mix(c,vec3(.16,.26,.07)*(.5+t),.7);
+  if(k.g>.55) c=mix(c,vec3(.74,.48,.18),smoothstep(.55,.9,t)*(.16+.42*r1)); if(y<-.2) c=mix(c,vec3(.16,.26,.07)*(.5+t),.7);
 #if LOD>0
   c=mix(c,mix(lo,hi,.62+.25*t),.45);
 #endif
