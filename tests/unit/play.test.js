@@ -54,13 +54,15 @@ test('a dragon waits until greeted, then follows', async () => {
   const { Object3D, Vector3 } = await import('three');
   const dragon = { object: new Object3D(), play() {}, setMotion() {}, update() {} };
   const companion = new Companion(dragon, flat, { position: { x: 0, z: 0 } });
-  const player = new Vector3(20, 0, 0);
-  run(1, (dt) => companion.update(dt, 0, player));
+  const leader = { position: new Vector3(20, 0, 0), heading: Math.PI / 2 };
+  run(1, (dt) => companion.update(dt, 0, leader));
   assert.equal(companion.walker.position.x, 0);
   companion.greet();
-  run(10, (dt) => companion.update(dt, 0, player));
-  const gap = companion.walker.position.distanceTo(player);
-  assert.ok(gap > 2 && gap < 5, `gap ${gap}`);
+  run(12, (dt) => companion.update(dt, 0, leader));
+  // Beside its friend, who looks along +x: about level in x, and to one side in z.
+  const { x, z } = companion.walker.position;
+  assert.ok(Math.abs(x - 19.6) < 0.8, `x ${x}`);
+  assert.ok(Math.abs(z) > 2.8 && Math.abs(z) < 4.2, `z ${z}`);
 });
 
 test('resolution drops on slow frames, recovers on fast ones and ignores pauses', () => {

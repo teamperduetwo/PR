@@ -1,33 +1,33 @@
-// The Marigale: load once, spawn many.
+// The Harrowhorn: load once, spawn many.
 import { Box3, Group, MeshPhysicalMaterial, Sphere, Vector3 } from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { CLIPS, Pose, clipTime } from './motion.js';
 import { enhance } from './materials.js';
 
-const KIND = { Skin: 'skin', Lid: 'skin', Petal: 'petal', Wing: 'wing', Horn: 'horn' };
+const KIND = { Skin: 'skin', HeadSkin: 'skin', Lid: 'skin', Bone: 'horn', Wing: 'wing', Horn: 'horn' };
 // eyelid hinge, from the sculpt's eye frame
-const EF = new Vector3(0.50, 0.03, 0.86).normalize(), EU = new Vector3(0, 1, 0).cross(EF).normalize();
+const EF = new Vector3(0.80, 0.10, 0.60).normalize(), EU = new Vector3(0, 1, 0).cross(EF).normalize().applyAxisAngle(new Vector3(1, 0, 0), 0.20);
 const AXIS_L = EU.clone(), AXIS_R = new Vector3(EU.x, -EU.y, -EU.z);
 
 export function prepare(gltf) {
   const done = new Set();
   gltf.scene.traverse(o => {
     if (!o.isMesh) return;
-    o.castShadow = o.name !== 'Lantern'; o.receiveShadow = o.name !== 'Wings' && o.name !== 'Lantern' && o.name !== 'Eyes';
+    o.castShadow = true; o.receiveShadow = o.name !== 'Wings' && o.name !== 'Eyes';
     // one generous bound, so wide wing poses are never culled
-    o.geometry.boundingSphere = new Sphere(new Vector3(0, 1, -0.4), 2.9);
-    o.geometry.boundingBox = new Box3(new Vector3(-2.4, -1, -3), new Vector3(2.4, 3.2, 2));
+    o.geometry.boundingSphere = new Sphere(new Vector3(0, 1.6, -1.0), 6);
+    o.geometry.boundingBox = new Box3(new Vector3(-4.8, -2, -5), new Vector3(4.8, 6, 2.6));
     const m = o.material;
-    if (m.name === 'Eye') { o.material = new MeshPhysicalMaterial({ name: 'Eye', map: m.map, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 0.8 }); return; }
+    if (m.name === 'Eye') { o.material = new MeshPhysicalMaterial({ name: 'Eye', map: m.map, roughness: 0.3, emissive: '#ffffff', emissiveMap: m.map, emissiveIntensity: 0.22, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 0.8 }); return; }
     if (m.map) m.map.anisotropy = 8;
-    if (!done.has(m)) { done.add(m); if (KIND[m.name]) enhance(m, KIND[m.name]); if (m.name === 'Lantern') m.emissiveIntensity = 1.5; }
+    if (!done.has(m)) { done.add(m); if (KIND[m.name]) enhance(m, KIND[m.name]); }
   });
   return gltf;
 }
 
-export class Marigale {
+export class Harrowhorn {
   constructor(gltf, { seed = Math.random() * 100 } = {}) {
-    this.object = new Group(); this.object.name = 'Marigale';
+    this.object = new Group(); this.object.name = 'Harrowhorn';
     this.model = SkeletonUtils.clone(gltf.scene); this.object.add(this.model);
     this.meshes = []; this.joints = [];
     this.model.traverse(o => { if (o.isSkinnedMesh) { this.meshes.push(o); o.boundingSphere = o.geometry.boundingSphere; } });
@@ -42,7 +42,7 @@ export class Marigale {
     this.hips = names.indexOf('Hips');
     this.pose = new Pose(names); this.from = new Pose(names); this.live = new Pose(names);
     this.eyes = ['Eye.L', 'Eye.R'].map(n => this.joints[names.indexOf(n)]); this.lids = ['Lid.L', 'Lid.R'].map(n => this.joints[names.indexOf(n)]);
-    this.look = { head: names.indexOf('Head'), neck: names.indexOf('Neck3') };
+    this.look = { head: names.indexOf('Head'), neck: names.indexOf('Neck4') };
     this.clip = 'idle'; this.t = seed; this.fade = 1; this.fadeTime = 0.35; this.rate = 1; this.after = null;
     this.gaze = { x: 0, y: 0 }; this.gazeNow = { x: 0, y: 0 }; this.nextBlink = 1 + (seed % 3); this.blinkT = 1; this.squint = 0;
   }
@@ -80,7 +80,6 @@ export class Marigale {
     this.lids[0].quaternion.setFromAxisAngle(AXIS_L, a); this.lids[1].quaternion.setFromAxisAngle(AXIS_R, a);
   }
 }
-export const ALL = ['Root','Hips','Spine','Chest','Neck','Neck2','Neck3','Head','Jaw',...[1,2,3,4,5,6,7].map(i=>'Tail'+i),
-  ...['L','R'].flatMap(s=>['Eye','Lid','Ear','WingA','WingB','Hand','Fin0a','Fin0b','Fin1a','Fin1b','Fin2a','Fin2b','Fin3a','Fin3b','Fore','ForeB','ForePaw','ForeToe','Hind','HindB','HindC','HindPaw','HindToe'].map(n=>n+'.'+s)),
-  ...[0,1,2,3,4,5,6,7].map(i=>'Ruff'+i)];
+export const ALL = ['Root','Hips','Spine','Chest','Neck','Neck2','Neck3','Neck4','Neck5','Head','Jaw',...[1,2,3,4,5,6,7,8,9].map(i=>'Tail'+i),
+  ...['L','R'].flatMap(s=>['Eye','Lid','WingA','WingB','Hand','Fin0a','Fin0b','Fin1a','Fin1b','Fin2a','Fin2b','Fin3a','Fin3b','Scap','Fore','ForeB','ForePaw','ForeToe','Hind','HindB','HindC','HindPaw','HindToe'].map(n=>n+'.'+s))];
 export { CLIPS };

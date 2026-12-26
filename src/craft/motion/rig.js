@@ -36,7 +36,8 @@ export function frame(along, hinge, out) {
  */
 export function rememberRest(object) {
   object.traverse((node) => {
-    if (node.isBone) node.userData.rest = { position: node.position.clone(), quaternion: node.quaternion.clone() };
+    // Plain arrays, because three copies userData through JSON when a model is cloned.
+    if (node.isBone) node.userData.rest = { position: node.position.toArray(), quaternion: node.quaternion.toArray() };
   });
   return object;
 }
@@ -44,8 +45,8 @@ export function rememberRest(object) {
 function restore(object) {
   object.traverse(({ position, quaternion, userData }) => {
     if (!userData.rest) return;
-    position.copy(userData.rest.position);
-    quaternion.copy(userData.rest.quaternion);
+    position.fromArray(userData.rest.position);
+    quaternion.fromArray(userData.rest.quaternion);
   });
 }
 

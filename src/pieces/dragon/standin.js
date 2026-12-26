@@ -1,6 +1,6 @@
 import { CapsuleGeometry, ConeGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry } from 'three';
 
-/** A rough dragon shape in the Marigale's colors, for testing movement. */
+/** A rough dragon shape, for testing movement. */
 export async function create() {
   const spawn = () => {
     const object = new Group();
